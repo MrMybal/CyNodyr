@@ -324,17 +324,24 @@ CY_TEST(WriteBehind_CoalescesDirtyRecordsAndSurvivesOutages) {
     options.flushIntervalUs = 100'000;
     auto db = std::make_unique<AsyncDbService>(backend, options);
 
-    // 120 ticks; every tick ten entities change and are marked dirty.
+    // 120 ticks; every tick ten entities change and are marked dirty. Counted in ticks, not in
+    // seconds: a loaded machine runs fewer than 60 ticks a second, and the pump does not catch up.
     int tick = 0;
-    cytest::pumpFor(2000, [&](std::int64_t now) {
-        if (tick < 120) {
-            ++tick;
-            for (int e = 0; e < 10; ++e) {
-                db->writeBehind("entities", "e" + std::to_string(e), bytes("tick" + std::to_string(tick)));
+    const std::int64_t startUs = cytest::nowUs();
+    REQUIRE(cytest::pumpUntil(
+        30'000,
+        [&](std::int64_t now) {
+            if (tick < 120) {
+                ++tick;
+                for (int e = 0; e < 10; ++e) {
+                    db->writeBehind("entities", "e" + std::to_string(e), bytes("tick" + std::to_string(tick)));
+                }
             }
-        }
-        db->pump(now);
-    });
+            db->pump(now);
+        },
+        [&] { return tick == 120; }));
+    // At most one write per record per flush interval, plus the final flush.
+    const std::int64_t flushIntervals = (cytest::nowUs() - startUs) / options.flushIntervalUs + 2;
     std::vector<std::uint8_t> peeked;
     db->writeBehind("entities", "e0", bytes("newest"));
     CHECK(db->peekDirty("entities", "e0", peeked) && text(peeked) == "newest");
@@ -346,7 +353,10 @@ CY_TEST(WriteBehind_CoalescesDirtyRecordsAndSurvivesOutages) {
                 static_cast<unsigned long long>(stats.writeBehindRequests),
                 static_cast<unsigned long long>(stats.writeBehindWrites));
     CHECK(stats.writeBehindRequests == 1201);
-    CHECK(stats.writeBehindWrites >= 10 && stats.writeBehindWrites <= 400); // one write per record per flush
+    // One write per record per flush (about 20 flushes when the 120 ticks take two seconds).
+    CHECK(stats.writeBehindWrites >= 10);
+    CHECK_MSG(stats.writeBehindWrites <= static_cast<std::uint64_t>(10 * flushIntervals),
+              std::to_string(stats.writeBehindWrites) + " writes for " + std::to_string(flushIntervals) + " flushes");
     CHECK(text(backend->get("entities", "e0").value().value) == "newest");
     CHECK(text(backend->get("entities", "e9").value().value) == "tick120");
     CHECK(!db->peekDirty("entities", "e0", peeked));

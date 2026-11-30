@@ -168,6 +168,12 @@ the same in fractional ticks (using the tick rate announced at join). On the ser
 `ServerCore::serverTimeUs(now)` is `tick × tick period` plus the time elapsed since the tick began,
 so the two are in the same time base. The estimate is reset when the client leaves or changes host.
 
+The server's clock is therefore its tick count: drive `GameServer::tick` with a fixed timestep
+that catches up after a stall (several ticks in a row when the loop was late). A loop that drops
+the ticks it missed lets the server clock fall behind real time while clients keep estimating it
+from real time: they then interpolate past the newest snapshot and the rewind of their shots is
+underestimated (measured in `PredictionRollbackRewindRegression` on a loaded machine).
+
 ## RewindHistory
 
 A client aims at what it sees: remote entities as they were roughly one latency plus one

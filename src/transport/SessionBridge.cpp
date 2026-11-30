@@ -272,14 +272,16 @@ struct SessionBridge::Impl final : cytransport::ISessionObserver, std::enable_sh
         return true;
     }
 
-    /// The peer broke the protocol: report it once and close the session.
+    /// The peer broke the protocol: report it once and close the session. Counted before the event
+    /// is queued and the session closed, so that whoever sees the failure (this side's poll, or the
+    /// other side through the closed session) also sees the violation in stats().
     void violation(const Inbound &inbound, ErrorCode reason) {
         const auto session = inbound.session.lock();
         if (!session) {
             return;
         }
-        dropSession(inbound.peer, session, reason);
         protocolViolations.fetch_add(1, std::memory_order_relaxed);
+        dropSession(inbound.peer, session, reason);
     }
 
     /// Removes the peer bound to `session`, queues the matching event and closes the session.
@@ -334,8 +336,8 @@ struct SessionBridge::Impl final : cytransport::ISessionObserver, std::enable_sh
             const auto self = weakSelf.lock();
             const auto session = weakSession.lock();
             if (self && session) {
+                self->protocolViolations.fetch_add(1, std::memory_order_relaxed); // before the event (see violation())
                 self->dropSession(id, session, ErrorCode::NotSupported);
-                self->protocolViolations.fetch_add(1, std::memory_order_relaxed);
             }
         };
         out.stream->setCallbacks(std::move(callbacks));

@@ -91,6 +91,12 @@ is the obvious next optimisation and is not done.
 - Sessions longer than a few minutes, and scale beyond the scenarios above (8 clients, 5 peers,
   3 SimNodes, 300 migrating entities).
 - `CyTransport::Tls`: CyNodyr uses the contract only, but no test ran on that backend.
+- A machine under load. The tests run in real time. With half of the logical cores busy (12 busy
+  processes on 24), every suite passes, except one failure of the P2P host-crash test out of
+  about 18 runs: a survivor other than the expected successor also reported itself host
+  (`P2pHostMigrationRegression.cpp:343` and `:346`). It was not reproduced in 28 runs of that test
+  alone and is not explained yet. With every core busy, timing bounds give way as well (bandwidth
+  used below half the budget, RTT outside 80 to 220 ms, a slow-database deadline, P2P convergence).
 
 ## Defects found and fixed during validation
 
@@ -122,3 +128,26 @@ Kept here because each was a real lesson:
 - Three timing assumptions in the tests themselves (P2P join order on a real network, a priority
   check racing the worker thread, a check made before a routed RPC had arrived) were corrected in
   the tests.
+- **Two tests failed on a loaded machine** (found before the migration to CySkalyr, with other
+  applications using half of the CPU; reproduced with every logical core busy). `cytest::pumpUntil`
+  paces a loop at 60 Hz and, after a stall, does not catch up the steps it missed:
+  - `WriteBehind_CoalescesDirtyRecordsAndSurvivesOutages` expected its 120 ticks within
+    `pumpFor(2000)`, with no margin (6 failures in 6 runs under load). It now pumps until the 120th
+    tick, and bounds the writes by the number of flush intervals that actually elapsed.
+  - `Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw` called
+    `GameServer::tick` once per step. The server's clock is its tick count
+    (`ServerCore::serverTimeUs`), so every dropped tick put it further behind real time; the client,
+    which estimates the server tick from real time, then aimed at snapshots that did not exist yet
+    (up to 247 aim frames skipped, too few shots) and the rewind was underestimated (8 to 12 ticks
+    instead of 15 to 20). 3 failures in 4 runs under load. The test now drives the server like a
+    real server loop, a fixed 60 Hz timestep that catches up after a stall, and plays on until its
+    six shots are fired. Under the same load: 10 of 10 and 16 of 16 runs pass, with no aim frame
+    skipped in 15 of the 16.
+
+  A real server must likewise run a fixed timestep that catches up: its tick is its clock.
+- **`SessionBridge` reported a protocol violation before counting it** (found by the same
+  campaign, in the library this time). On a foreign hello, the bridge queued `ConnectFailed` and
+  closed the session, then incremented `protocolViolations`, on the transport thread: the game
+  thread, or the peer through the closed session, could see the failure while `stats()` still
+  showed no violation. `Bridge_RejectsForeignApplication/Loopback` failed in 27 of 40 runs under
+  load. The counter is now incremented first, at both places that report a violation: 40 of 40.

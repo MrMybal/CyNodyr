@@ -401,6 +401,26 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
     core.callbacks.onUpdate = onReplica;
     REQUIRE(client.connect(serverEnd.id, serverEnd.address()).ok());
 
+    // The server runs a fixed 60 Hz timestep and catches up after a stall, like a real server loop.
+    // Its clock is its tick count (ServerCore::serverTimeUs): a server that dropped the ticks a
+    // loaded machine misses would fall behind real time, and the client, which estimates the
+    // server tick from real time, would aim at snapshots that do not exist yet (shots skipped) and
+    // the rewind would be underestimated.
+    constexpr std::int64_t kServerTickUs = 1'000'000 / 60;
+    constexpr int kMaxCatchUpTicks = 30;
+    std::int64_t serverStartUs = 0;
+    std::int64_t serverTicksRun = 0;
+    const auto tickServer = [&](std::int64_t now) {
+        if (serverTicksRun == 0) {
+            serverStartUs = now;
+        }
+        const std::int64_t due = (now - serverStartUs) / kServerTickUs + 1;
+        for (int burst = 0; serverTicksRun < due && burst < kMaxCatchUpTicks; ++burst) {
+            server.tick(now, simulate);
+            ++serverTicksRun;
+        }
+    };
+
     Tick inputTick = 0;
     bool sendInputs = false;
     std::map<std::uint32_t, ShotSeen> seen;
@@ -434,7 +454,7 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
                 }
             }
         }
-        server.tick(now, simulate);
+        tickServer(now);
         client.tick(now);
     };
 
@@ -449,6 +469,9 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
         ++impulsesRequested;
     }
     cytest::pumpFor(1300, step);
+    // A shot is fired only from an interpolated view (never extrapolated): when a late snapshot
+    // made the client skip aim frames, play on until every shot has been fired.
+    CHECK(cytest::pumpUntil(10'000, step, [&] { return static_cast<int>(seen.size()) == kShotCount; }));
     sendInputs = false;
 
     // Drain: every input reaches the server, every state comes back.
