@@ -1,0 +1,104 @@
+# CyNodyr
+
+**Le moteur réseau jeu vidéo de Cyngine** : client–serveur, pair-à-pair avec migration d'hôte, et
+server meshing statique ou dynamique, avec le netcode temps réel et une couche base de données
+serveur asynchrone. C++20, MIT, bibliothèques statiques.
+
+CyNodyr n'ouvre aucun socket. Il est écrit contre le contrat **CyTransport** et tourne à l'identique
+sur `CyTransport::Udp`, `CyTransport::Tls` et `CyTransport::Loopback`. CyTransport est sa seule
+dépendance ; rien n'est téléchargé à la configuration.
+
+*Read in English: [README.md](README.md).*
+
+## Contenu
+
+| | |
+| --- | --- |
+| **Trois topologies, une architecture** | **Client–serveur** autoritaire ; **P2P / listen-server** avec autorité par entité et migration d'hôte ; **server meshing** où une `ReplicationLayer` découple les clients des `SimNode` qui simulent le monde. Les trois réutilisent les mêmes `ServerCore` / `ClientCore`. |
+| **Réplication** | Interest management spatial en Large World Coordinates (`double3`, `SectorCoord`), fréquences de 60 Hz (proche) à 1 Hz (lointain), snapshots delta sur datagrammes non fiables avec baseline acquittée par entité, budgets de bande passante pilotés par `cytransport::LinkMetrics`. |
+| **RPC** | `ServerRpc`, `ClientRpc`, `MulticastRpc` (filtré par l'intérêt) et `CrossNodeRpc`, avec limitation de débit par pair, bornes et vérification de propriété. |
+| **Netcode temps réel** | `ClockSync`, `PredictionBuffer` (entrées redondantes, réconciliation, rollback via `ISimulationAdapter`), `InterpolationBuffer`, `RewindHistory` (compensation de latence par rembobinage serveur). |
+| **Server meshing** | `ZoneDirectory`, entités fantômes (ghosts) en bordure de zone, `AuthorityHandoff` en deux phases qui ne déconnecte jamais un client, `DynamicSplitter` qui découpe et fusionne les zones sous charge. |
+| **Base de données serveur** | `AsyncDbService` (rien ne bloque un tick ; write-behind avec coalescence), compare-and-set contre la duplication d'objets, `batchTransaction` atomique, `DistributedLease` contre le split-brain, et deux backends intégrés : `InMemoryDb` (injection de pannes) et `WalFileDb` (journal write-ahead résistant aux crashs, XXH64). |
+
+## Compilation
+
+Prérequis : CMake 3.24+, un compilateur C++20 (MSVC 19.3x, GCC 11+, Clang 14+) et un CyTransport
+installé (`find_package(CyTransport CONFIG)`).
+
+```sh
+python scripts/build.py --test                # configure, compile, lance tous les tests
+python scripts/build.py --install             # ... puis installe dans build/install
+python scripts/validate.py --repeat 3         # la validation complète avant livraison
+```
+
+ou à la main :
+
+```sh
+cmake -S . -B build/dev -DCMAKE_PREFIX_PATH=<install de cytransport> \
+      -DCYNODYR_BUILD_TESTS=ON -DCYNODYR_BUILD_EXAMPLES=ON -DCYNODYR_WARNINGS_AS_ERRORS=ON
+cmake --build build/dev --config Release
+ctest --test-dir build/dev -C Release --output-on-failure
+cmake --install build/dev --config Release --prefix build/install
+```
+
+| Option | Défaut | |
+| --- | --- | --- |
+| `CYNODYR_BUILD_TESTS` | `OFF` | Tests de régression (nécessitent `CyTransport::Loopback` et `CyTransport::Udp`). |
+| `CYNODYR_BUILD_EXAMPLES` | `OFF` | Les quatre exemples. |
+| `CYNODYR_BUILD_MEASUREMENTS` | `OFF` | `CyNodyrMeasurements`. |
+| `CYNODYR_WARNINGS_AS_ERRORS` | `OFF` | `/W4 /WX` ou `-Wall -Wextra -Wpedantic -Werror`. |
+| `CYNODYR_SANITIZE_ADDRESS` | `OFF` | AddressSanitizer. |
+| `CYNODYR_ENABLE_CYKIVE` | `OFF` | `CyNodyr::CyKiveCodec` — `INetSerializer` sur CyKive (pont pas encore livré). |
+| `CYNODYR_ENABLE_DB_SQL` | `OFF` | `CyNodyr::DbSql` — `IDatabaseBackend` sur SQLite/PostgreSQL/Redis (pont pas encore livré). |
+
+Une installation de CyTransport ne contient en général que la configuration Release : compiler
+CyNodyr en `Release`, `RelWithDebInfo` ou `MinSizeRel`. Avec MSVC, un build `Debug` exige une
+installation Debug de CyTransport.
+
+## Utilisation
+
+```cmake
+find_package(CyNodyr CONFIG REQUIRED)
+find_package(CyTransport CONFIG REQUIRED COMPONENTS Udp)   # l'application choisit le backend
+target_link_libraries(jeu PRIVATE CyNodyr::CyNodyr CyTransport::Udp)
+```
+
+```cpp
+#include <cynodyr/CyNodyr.h>
+using namespace cynodyr;
+
+auto server = GameServer::create(backend).value();          // n'importe quel cytransport::ITransportBackend
+server->listen("0.0.0.0:22100");
+server->core().callbacks.onClientJoined = [&](const PeerId &peer, NodeId node) {
+    EntityData avatar;
+    avatar.owner = node;
+    avatar.authority = server->core().config().nodeId;
+    server->core().setViewEntity(peer, server->world().spawn(avatar).id);
+};
+for (;;) {                                                   // 60 Hz
+    server->tick(monotonicNowUs(), [&](Tick) { /* simulation : world().mutate(...) */ });
+}
+```
+
+`examples/` contient quatre programmes exécutables (ajouter `--udp` pour de vrais sockets sur
+127.0.0.1) : `ClientServerPredictionDemo`, `P2pHostMigrationDemo`, `DynamicServerMeshingDemo`,
+`ServerDatabasePersistenceDemo`.
+
+## Documentation
+
+La documentation technique est en anglais, dans [docs/](docs/) :
+[Architecture](docs/Architecture.md),
+[protocole sur CyTransport](docs/WireProtocolOnCyTransport.md),
+[interest management LWC](docs/InterestManagementLwc.md),
+[prédiction, rollback et rewind](docs/PredictionRollbackAndRewind.md),
+[P2P et migration d'hôte](docs/P2pAndHostMigration.md),
+[server meshing](docs/ServerMeshing.md),
+[persistance base de données](docs/ServerDatabasePersistence.md),
+[contrat pour les consommateurs](docs/ConsumerHandoff.md),
+[validation](docs/Validation.md).
+Le cahier des charges d'origine est [docs/ExecutionPlan.md](docs/ExecutionPlan.md).
+
+## Licence
+
+MIT — Copyright © 2026 MrMybal CyberAlien. Voir [LICENSE](LICENSE).

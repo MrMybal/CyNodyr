@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Configure, build and (optionally) test or install CyNodyr.
+
+    python scripts/build.py                 # configure + build (tests, examples, measurements)
+    python scripts/build.py --test          # ... then run every regression test
+    python scripts/build.py --test Contracts
+    python scripts/build.py --install       # ... then install into build/install
+
+CyTransport is never downloaded: it is found through --cytransport-prefix, the CYTRANSPORT_PREFIX
+environment variable, or a sibling checkout (../CyTransport or ../../CyTransport, build/install).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def find_cmake() -> str:
+    found = shutil.which("cmake")
+    if found:
+        return found
+    if os.name == "nt":
+        vswhere = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        if vswhere.exists():
+            out = subprocess.run([str(vswhere), "-latest", "-products", "*", "-property", "installationPath"],
+                                 capture_output=True, text=True, check=False).stdout.strip()
+            candidate = Path(out) / "Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"
+            if out and candidate.exists():
+                return str(candidate)
+    sys.exit("cmake not found: install CMake 3.24+ or Visual Studio's CMake component")
+
+
+def find_cytransport(explicit: str | None) -> Path | None:
+    candidates = [explicit, os.environ.get("CYTRANSPORT_PREFIX"),
+                  ROOT.parent / "CyTransport/build/install", ROOT.parent.parent / "CyTransport/build/install"]
+    for candidate in candidates:
+        if candidate and (Path(candidate) / "lib/cmake/CyTransport/CyTransportConfig.cmake").exists():
+            return Path(candidate).resolve()
+    return None
+
+
+def run(command: list[str]) -> None:
+    print("+", " ".join(command), flush=True)
+    result = subprocess.run(command, cwd=ROOT, check=False)
+    if result.returncode != 0:
+        sys.exit(result.returncode)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--build-dir", default="build/dev")
+    parser.add_argument("--config", default="Release", help="Release (default), RelWithDebInfo or MinSizeRel")
+    parser.add_argument("--cytransport-prefix", default=None)
+    parser.add_argument("--generator", default=None, help="CMake generator (default: CMake's own choice)")
+    parser.add_argument("--libs-only", action="store_true", help="skip tests, examples and measurements")
+    parser.add_argument("--no-werror", action="store_true")
+    parser.add_argument("--asan", action="store_true")
+    parser.add_argument("--test", nargs="?", const="", default=None, metavar="REGEX",
+                        help="run ctest, optionally only the tests matching REGEX")
+    parser.add_argument("--install", action="store_true", help="install into --prefix")
+    parser.add_argument("--prefix", default=str(ROOT / "build/install"))
+    args = parser.parse_args()
+
+    cmake = find_cmake()
+    prefix = find_cytransport(args.cytransport_prefix)
+    if prefix is None:
+        sys.exit("CyTransport install not found: pass --cytransport-prefix or set CYTRANSPORT_PREFIX")
+
+    extras = "OFF" if args.libs_only else "ON"
+    configure = [cmake, "-S", str(ROOT), "-B", args.build_dir,
+                 f"-DCMAKE_PREFIX_PATH={prefix.as_posix()}",
+                 f"-DCMAKE_BUILD_TYPE={args.config}",
+                 f"-DCMAKE_INSTALL_PREFIX={Path(args.prefix).as_posix()}",
+                 f"-DCYNODYR_BUILD_TESTS={extras}",
+                 f"-DCYNODYR_BUILD_EXAMPLES={extras}",
+                 f"-DCYNODYR_BUILD_MEASUREMENTS={extras}",
+                 f"-DCYNODYR_WARNINGS_AS_ERRORS={'OFF' if args.no_werror else 'ON'}",
+                 f"-DCYNODYR_SANITIZE_ADDRESS={'ON' if args.asan else 'OFF'}"]
+    if args.generator:
+        configure += ["-G", args.generator]
+    run(configure)
+    run([cmake, "--build", args.build_dir, "--config", args.config, "--parallel"])
+
+    if args.test is not None:
+        ctest = str(Path(cmake).with_name("ctest.exe" if os.name == "nt" else "ctest"))
+        command = [ctest, "--test-dir", args.build_dir, "-C", args.config, "--output-on-failure"]
+        if args.test:
+            command += ["-R", args.test]
+        run(command)
+    if args.install:
+        run([cmake, "--install", args.build_dir, "--config", args.config, "--prefix", args.prefix])
+
+
+if __name__ == "__main__":
+    main()

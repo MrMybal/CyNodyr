@@ -1,0 +1,21 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# CyNodyr::Core is written against the CyTransport contract; backends are chosen by the consumer.
+find_dependency(Threads)
+find_dependency(CyTransport CONFIG)
+
+include("${CMAKE_CURRENT_LIST_DIR}/CyNodyrTargets.cmake")
+
+set(CyNodyr_CyKiveCodec_FOUND FALSE)
+if(TARGET CyNodyr::CyKiveCodec)
+    find_dependency(CyKive CONFIG)
+    set(CyNodyr_CyKiveCodec_FOUND TRUE)
+endif()
+set(CyNodyr_DbSql_FOUND FALSE)
+if(TARGET CyNodyr::DbSql)
+    set(CyNodyr_DbSql_FOUND TRUE)
+endif()
+
+check_required_components(CyNodyr)

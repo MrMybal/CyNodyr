@@ -1,0 +1,4 @@
+{
+    "comment": "CyNodyr vendors nothing and downloads nothing. Its only dependency, CyTransport, is found through find_package(CyTransport CONFIG) from an existing install.",
+    "dependencies": []
+}

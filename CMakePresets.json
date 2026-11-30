@@ -1,0 +1,68 @@
+{
+    "version": 5,
+    "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+    "configurePresets": [
+        {
+            "name": "dev",
+            "displayName": "Development: tests, examples, measurements, warnings as errors",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_PREFIX_PATH": "$env{CYTRANSPORT_PREFIX}",
+                "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/install",
+                "CYNODYR_BUILD_TESTS": "ON",
+                "CYNODYR_BUILD_EXAMPLES": "ON",
+                "CYNODYR_BUILD_MEASUREMENTS": "ON",
+                "CYNODYR_WARNINGS_AS_ERRORS": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "displayName": "Release: libraries only, ready to install",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_PREFIX_PATH": "$env{CYTRANSPORT_PREFIX}",
+                "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/install"
+            }
+        },
+        {
+            "name": "asan",
+            "displayName": "AddressSanitizer: tests",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_PREFIX_PATH": "$env{CYTRANSPORT_PREFIX}",
+                "CYNODYR_BUILD_TESTS": "ON",
+                "CYNODYR_SANITIZE_ADDRESS": "ON"
+            }
+        },
+        {
+            "name": "android-arm64",
+            "displayName": "Android arm64-v8a (needs ANDROID_NDK_HOME, Ninja and an Android CyTransport install)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_FIND_ROOT_PATH": "$env{CYTRANSPORT_ANDROID_PREFIX}",
+                "ANDROID_ABI": "arm64-v8a",
+                "ANDROID_PLATFORM": "android-24"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "dev", "configurePreset": "dev", "configuration": "Release" },
+        { "name": "release", "configurePreset": "release", "configuration": "Release" },
+        { "name": "asan", "configurePreset": "asan", "configuration": "Release" },
+        { "name": "android-arm64", "configurePreset": "android-arm64" }
+    ],
+    "testPresets": [
+        {
+            "name": "dev",
+            "configurePreset": "dev",
+            "configuration": "Release",
+            "output": { "outputOnFailure": true }
+        }
+    ]
+}

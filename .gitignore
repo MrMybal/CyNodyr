@@ -1,0 +1,25 @@
+# Build products
+/build/
+/build-*/
+/out/
+/cmake-build-*/
+CMakeUserPresets.json
+compile_commands.json
+
+# IDE state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.cache/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Logs and system files
+*.log
+.DS_Store
+Thumbs.db
