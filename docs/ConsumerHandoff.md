@@ -1,8 +1,8 @@
 # CyNodyr — consumer handoff
 
 What **Cyngine**, **CyOrbe**, **Cyphys**, **CyPylor** and **CyKive** can rely on, what each has to
-provide, and what is deliberately left to them. CyNodyr 0.2.0, wire protocol revision 2, built
-against CyTransport 0.1.1 and CySkalyr 0.8.0 (CySokl 0.2.0); it requires CySkalyr 0.7 or later
+provide, and what is deliberately left to them. CyNodyr 0.2.1, wire protocol revision 2, built
+against CyTransport 0.1.1 and CySkalyr 0.10.0 (CySokl 0.2.0); it requires CySkalyr 0.7 or later
 within 0.x.
 
 CyNodyr compiles and passes all of its tests without any of these libraries. Every integration

@@ -1,6 +1,7 @@
 # CyNodyr — validation
 
-What is tested, how to run it, and a reference run. CyNodyr 0.2.0 (on CySkalyr 0.8.0), 2026-12-01.
+What is tested, how to run it, and a reference run. CyNodyr 0.2.1 (on CySkalyr 0.10.0), 2026-12-01.
+The measurement table is the 0.2.0 reference run on CySkalyr 0.8.0 (see the 0.2.1 section).
 Positions are in centimetres (+Z up) since 0.2.0; the figures below give metres where it helps.
 
 ## How to run
@@ -117,6 +118,30 @@ centimetres and +Z up. Nothing was regenerated: CyNodyr stores no reference dige
   unchanged on 200 000 probes), and the random and trigonometric sequences of the tests
   (`cysokl::Pcg32` and `cyskalyr::sin`/`cos` instead of `<random>` and the C library: the same on
   every platform now).
+
+## Rebuilt on CySkalyr 0.10.0 (0.2.1)
+
+CySkalyr 0.10.0 (commit cb58923) changes the results of two functions born in 0.9.0,
+`transformed(WorldRigidTransform, Aabb)` and `transformPoint(WorldRigidTransform, DVec3)`, and
+rewrites the compound operators of `Vec2`/`Vec3` component by component (same values). CyNodyr
+calls none of the first two. CyKive 0.4.0 is in its prefix but not linked: `CyNodyr::CyKiveCodec`
+is off and has no source in this release. No source change in CyNodyr; the version moves to 0.2.1
+so that the installed package says which CySkalyr it was validated against.
+
+- `validate.py --repeat 3 --measure` from an empty build directory: 6 of 6 suites three times,
+  the examples on both transports, install, `tests/package`, no warning under `/W4 /WX`. A first
+  attempt failed once in its second pass, `DatabasePersistenceRegression.cpp:276`
+  (`worstTickMs < 5.0`: 17.8 ms, with a backend call of 95 ms for a 3 ms sleep) on a machine at
+  77 % CPU from other work. That test does not use CySkalyr; the next three passes were green.
+- Nothing deterministic moved: snapshot sizes are byte-for-byte those of 0.2.0 (full state
+  157 048 bytes in 134 packets, delta 62 588 bytes in 53 packets), the meshing and database demos
+  print the same lines, and the prediction demo still ends with server and client bit-identical.
+  Its final `x` (1521.076411 to 1521.076484 cm over 12 runs) depends on the input at which the
+  knock-back lands in real time, which already varied between runs of 0.2.0; not on the library.
+- The timings of that run were about twice those of the table, the database ones included,
+  because of the load; they were not taken as a new reference.
+- Prefixes reinstalled from scratch: `build/install` emptied, then installed and checked by
+  `tests/package` (`CyNodyr 0.2.1 on CyTransport: entity replicated`).
 
 ## Defects found and fixed during validation
 

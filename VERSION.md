@@ -4,6 +4,14 @@ The version is defined in `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) and 
 `include/cynodyr/core/Version.h`. The wire protocol has its own revision, `kWireProtocolVersion`:
 two endpoints must agree on it to open a session.
 
+## 0.2.1 — 2026-12-01
+
+Wire protocol revision 2, unchanged. Rebuilt and validated against CySkalyr 0.10.0 (commit
+cb58923), CySokl 0.2.0 and CyTransport 0.1.1; still requires CySkalyr 0.7 or later within 0.x.
+No source change: CySkalyr 0.10.0 only changes two world-pose functions of 0.9.0 that CyNodyr does
+not call, and every result, packet size and example output is the same as 0.2.0. CyKive 0.4.0 is
+not linked (`CYNODYR_ENABLE_CYKIVE` stays off). Install prefix rebuilt from scratch.
+
 ## 0.2.0 — 2026-12-01
 
 Wire protocol revision 2. Built and validated against CyTransport 0.1.1, CySkalyr 0.8.0 and
