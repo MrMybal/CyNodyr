@@ -1,11 +1,14 @@
 #include <cynodyr/realtime/RewindHistory.h>
 
+#include <cyskalyr/geom/Intersections.h>
+#include <cyskalyr/geom/Ray.h>
+#include <cyskalyr/geom/Sphere.h>
+
 #include <algorithm>
-#include <cmath>
 
 namespace cynodyr {
 
-void RewindHistory::record(double time, NetEntityId entity, const WorldPos &position, double radius) {
+void RewindHistory::record(double time, NetEntityId entity, const cyskalyr::DVec3 &position, double radius) {
     auto &track = tracks_[entity];
     if (!track.empty() && time <= track.back().time) {
         track.back() = {track.back().time, position, radius}; // same instant: keep the latest
@@ -33,7 +36,7 @@ double RewindHistory::clampTime(double requestedTime, double now) const noexcept
     return std::clamp(requestedTime, now - config_.maxRewind, now);
 }
 
-bool RewindHistory::sampleAt(const std::deque<Sample> &track, double time, WorldPos &position, double &radius) {
+bool RewindHistory::sampleAt(const std::deque<Sample> &track, double time, cyskalyr::DVec3 &position, double &radius) {
     if (track.empty()) {
         return false;
     }
@@ -57,9 +60,9 @@ bool RewindHistory::sampleAt(const std::deque<Sample> &track, double time, World
     return true;
 }
 
-std::optional<WorldPos> RewindHistory::positionAt(NetEntityId entity, double time) const {
+std::optional<cyskalyr::DVec3> RewindHistory::positionAt(NetEntityId entity, double time) const {
     const auto it = tracks_.find(entity);
-    WorldPos position;
+    cyskalyr::DVec3 position;
     double radius = 0.0;
     if (it == tracks_.end() || !sampleAt(it->second, time, position, radius)) {
         return std::nullopt;
@@ -67,44 +70,29 @@ std::optional<WorldPos> RewindHistory::positionAt(NetEntityId entity, double tim
     return position;
 }
 
-std::optional<RayHit> RewindHistory::raycast(const WorldPos &origin, const Vec3d &direction, double maxDistance,
+std::optional<RayHit> RewindHistory::raycast(const cyskalyr::DVec3 &origin, const cyskalyr::DVec3 &direction, double maxDistance,
                                              double time, NetEntityId ignore) const {
-    const double len = length(direction);
-    if (len <= 0.0 || maxDistance <= 0.0) {
+    if (!(cyskalyr::lengthSquared(direction) > 0.0) || !(maxDistance > 0.0)) {
         return std::nullopt;
     }
-    const Vec3d dir = direction * (1.0 / len);
+    const cyskalyr::DRay ray{origin, cyskalyr::normalize(direction)};
     std::optional<RayHit> best;
     for (const auto &[id, track] : tracks_) {
         if (id == ignore) {
             continue;
         }
-        WorldPos center;
+        cyskalyr::DVec3 center;
         double radius = 0.0;
         if (!sampleAt(track, time, center, radius)) {
             continue;
         }
-        // Ray / sphere, relative to the origin so that the arithmetic stays small at 10^7 m.
-        const Vec3d toCenter = center - origin;
-        const double along = dot(toCenter, dir);
-        const double perpSq = lengthSquared(toCenter) - along * along;
-        const double radiusSq = radius * radius;
-        if (perpSq > radiusSq) {
+        // Entry 0 when the origin is inside the sphere; a sphere behind the origin is missed.
+        const cyskalyr::DRayInterval span = cyskalyr::intersect(ray, cyskalyr::DSphere{center, radius});
+        if (!span || span.entry > maxDistance) {
             continue;
         }
-        const double half = std::sqrt(radiusSq - perpSq);
-        double entry = along - half;
-        if (entry < 0.0) {
-            if (along + half < 0.0) {
-                continue; // the sphere is behind the origin
-            }
-            entry = 0.0; // the origin is inside it
-        }
-        if (entry > maxDistance) {
-            continue;
-        }
-        if (!best || entry < best->distance) {
-            best = RayHit{id, entry, origin + dir * entry, center};
+        if (!best || span.entry < best->distance) {
+            best = RayHit{id, span.entry, origin + ray.direction * span.entry, center};
         }
     }
     return best;

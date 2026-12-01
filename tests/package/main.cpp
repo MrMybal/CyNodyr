@@ -24,7 +24,7 @@ int main() {
     data.typeId = typeId("PackageCheck");
     data.flags = EntityFlags::AlwaysRelevant;
     data.authority = server->localNode();
-    data.state.position = {1.0e7, 2.0, 3.0};
+    data.state.position = {1.0e9, 300.0, 200.0}; // 10^4 km away, in centimetres
     const NetEntityId id = server->server()->world().spawn(data).id;
 
     bool replicated = false;

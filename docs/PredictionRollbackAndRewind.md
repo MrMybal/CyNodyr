@@ -197,7 +197,9 @@ std::optional<RayHit> hit = history.raycast(origin, direction, maxDistance, eval
 - `raycast` returns the closest entity whose bounding sphere the ray enters, every entity being
   placed where it was at `time`. `ignore` excludes one entity (the shooter). The direction need not
   be normalised; a null direction or a non-positive `maxDistance` hits nothing. `RayHit` gives the
-  entity, the distance along the ray, the entry point and the entity position used.
+  entity, the distance along the ray, the entry point and the entity position used. The test is CySkalyr's
+  `intersect(DRay, DSphere)` on the normalised direction (entry 0 when the origin is inside the
+  sphere), so a server and a replay compute the same bits on every machine.
 - `prune(now)` drops samples older than `now − maxRewind`, keeping one at or before that horizon;
   `forget(entity)` drops an entity's track.
 
@@ -246,15 +248,15 @@ server.core().callbacks.onInput = [&](const PeerId &, NodeId, Tick inputTick,
 };
 (void)server.rpc().bind(RpcKind::Server, rpcId("Weapon.Fire"),
                         [&](const RpcContext &, ByteReader &args) {
-    const WorldPos origin = args.vec3d();
-    const Vec3d direction = args.vec3d();
+    const cyskalyr::DVec3 origin = args.vec3d();        // centimetres
+    const cyskalyr::DVec3 direction = args.vec3d();
     const double renderTick = args.f64();        // what the client says it was looking at
-    if (!args.ok() || !std::isfinite(renderTick)) {
+    if (!args.ok() || !cyskalyr::isFinite(renderTick)) {
         return Status{ErrorCode::Malformed};
     }
     const double nowTick = static_cast<double>(server.core().tick() - 1);   // newest recorded tick
     const double evaluatedAt = history.clampTime(renderTick, nowTick);      // bounded rewind
-    const auto hit = history.raycast(origin, direction, 2000.0, evaluatedAt, avatar);
+    const auto hit = history.raycast(origin, direction, 200'000.0, evaluatedAt, avatar); // 2 km
     /* apply the hit */
     return Status{};
 });

@@ -1,6 +1,7 @@
 # CyNodyr — validation
 
-What is tested, how to run it, and a reference run. CyNodyr 0.1.0, 2026-11-29.
+What is tested, how to run it, and a reference run. CyNodyr 0.2.0 (on CySkalyr 0.8.0), 2026-12-01.
+Positions are in centimetres (+Z up) since 0.2.0; the figures below give metres where it helps.
 
 ## How to run
 
@@ -16,15 +17,15 @@ The same steps by hand are in the [README](../README.md).
 Every networked test is registered twice, once on `CyTransport::Loopback` and once on
 `CyTransport::Udp` (real sockets on 127.0.0.1, encrypted sessions), and both ends of each simulated
 client link apply a `cytransport::NetworkSimConfig`. Tests run in real time: the simulated latency
-is real waiting. The six suites hold 46 test cases.
+is real waiting. The six suites hold 47 test cases.
 
 ## What the suites prove
 
 | Suite | Network | What must hold |
 | --- | --- | --- |
-| `Contracts` (16 tests) | 120 ms ping, 8 % loss, 20 ms jitter for clock sync; lighter links for the bridge | XXH64 against reference vectors; codec round trips and every malformed input rejected without reading out of bounds; LWC precision at 10^7 m; rate limiter; bandwidth budget follows `LinkMetrics`; `SessionBridge`: connect, datagrams on every channel, framed messages on the four streams up to 150 kB in order, foreign application refused, silent peer detected within the timeout; `ClockSync` within 15 ms of the true offset. |
-| `ClientServerNetSimRegression` | 120 ms ping, 8 % loss, 20 ms jitter | Unit: a receiver that lost its delta baseline, and whose request for a full state is itself lost once, still converges, and the sender never believes an undecodable packet was applied. Networked: 1 server + 8 clients (+ 1 refused at admission). Every replica equals the server's entity bit for bit once the world rests; a client holds only what is relevant to it (two clusters 10^7 m apart, relevance layers, despawns, an entity leaving every interest set); sub-millimetre motion at 10^7 m survives the wire; bytes sent per client stay within the 96 kbit/s budget while the budget is the binding constraint; near entities refresh ~40 times more often than far ones, which are not starved; owner-only RPC enforced, handler validation, interest-filtered multicast; a flooding client executes at most its rate limit and is kicked, the others are untouched. |
-| `PredictionRollbackRewindRegression` | 150 ms ping, 10 % loss, 10 ms jitter | Unit contracts of `PredictionBuffer`, `InterpolationBuffer`, `RewindHistory`. Networked: 320 inputs, none lost; three forced divergences produce exactly three corrections, never another; the predicted state ends bit-identical to the server's; every hitscan shot is judged against the target rewound to within 2·10⁻⁹ m of where the client saw it (a hit), whereas judged against the present it would miss. |
+| `Contracts` (17 tests) | 120 ms ping, 8 % loss, 20 ms jitter for clock sync; lighter links for the bridge | CySkalyr linked as built (`linkedVersion() == kCySkalyrVersion`, same CySokl) and strict floating point in CySkalyr, in CyNodyr's library and in the test (no contraction, no fast-math); XXH64 against reference vectors; codec round trips and every malformed input rejected without reading out of bounds; LWC precision at 10^9 cm (10^4 km), sectors of 2^16 cm, half-open zones; rate limiter; bandwidth budget follows `LinkMetrics`; `SessionBridge`: connect, datagrams on every channel, framed messages on the four streams up to 150 kB in order, foreign application refused, silent peer detected within the timeout; `ClockSync` within 15 ms of the true offset. |
+| `ClientServerNetSimRegression` | 120 ms ping, 8 % loss, 20 ms jitter | Unit: a receiver that lost its delta baseline, and whose request for a full state is itself lost once, still converges, and the sender never believes an undecodable packet was applied. Networked: 1 server + 8 clients (+ 1 refused at admission). Every replica equals the server's entity bit for bit once the world rests; a client holds only what is relevant to it (two clusters 10^9 cm apart, relevance layers, despawns, an entity leaving every interest set); millimetre motion at 10^9 cm survives the wire; bytes sent per client stay within the 96 kbit/s budget while the budget is the binding constraint; near entities refresh ~40 times more often than far ones, which are not starved; owner-only RPC enforced, handler validation, interest-filtered multicast; a flooding client executes at most its rate limit and is kicked, the others are untouched. |
+| `PredictionRollbackRewindRegression` | 150 ms ping, 10 % loss, 10 ms jitter | Unit contracts of `PredictionBuffer`, `InterpolationBuffer`, `RewindHistory`. Networked: 320 inputs, none lost; three forced divergences produce exactly three corrections, never another; the predicted state ends bit-identical to the server's; every hitscan shot is judged against the target rewound to within 10⁻⁴ cm of where the client saw it (a hit), whereas judged against the present it would miss. |
 | `P2pHostMigrationRegression` | 120 ms ping, 8 % loss, 20 ms jitter | 4 peers; authority transfer of a crate, refusal for a non-transferable entity. The host is killed abruptly, twice (and a fifth peer joins in between): every survivor elects the same successor (earliest joiner), node ids are kept, the entity set is identical before and after (none lost, none duplicated), peer-simulated entities end bit-identical to what their owner simulates. `HostSession`: the same game function runs on a dedicated server, a client, a P2P host and a P2P peer. |
 | `ServerMeshingRegression` | client links: 120 ms ping, 8 % loss, 20 ms jitter; mesh links clean | Unit contracts of `ZoneDirectory`, `GhostManager`, `AuthorityHandoff` (refusal, timeout, failed durable step, commit, a commit returned to its sender when the destination vanished, a refusal arriving during the durable step), `DynamicSplitter`. Mesh of 1 layer + 3 SimNodes + 2 clients: a ghost appears on the neighbour before the border; players on two nodes shoot each other across it; the crossing hands authority over with 150 of 150 inputs applied exactly once, every shot landing exactly once, no despawn, versions only growing, the client still connected; a 300-entity spike splits the zone at the median onto the idle node, then the zone is merged back; finally a SimNode is killed and `adoptOrphans` hands its entities to a survivor, on which the client keeps playing with the same session. On every tick of the test no entity is simulated by two nodes and the number of simulated entities never exceeds the number that exist. |
 | `DatabasePersistenceRegression` (12 tests) | — (the mesh test runs on both transports) | The `IDatabaseBackend` contract on both built-in backends; two servers cannot duplicate an item, 8 threads × 200 read-modify-write lose no update; a trade is all-or-nothing including when the database fails mid-way; 250 operations on a 3 ms database never take more than a fraction of a millisecond of any tick; 1201 dirty marks become ~170 writes, survive an outage, and a guarded write is rejected once its lease moved; a node whose lease expired cannot overwrite the new owner; renewing a lease does not make the saves already queued fail; `WalFileDb` recovers every value and version after a crash, drops a torn or corrupted last transaction entirely, compacts, ignores a half-written snapshot, refuses a corrupt one; a mesh handoff fails cleanly while the database is down (the entity stays, twice) then transfers the lease atomically, after which the old node's write is rejected. |
@@ -60,14 +61,14 @@ waiting for the next tick of its receiver), not by the protocol: see the measure
 
 | Measurement | Result |
 | --- | --- |
-| `InterestGraph`, 50 000 entities over 20 × 20 km at 10^7 m, 500 observers, a quarter of the world moving each tick | sync 5.4 ms per tick; one query 59 µs (6 196 relevant entities per observer); all 500 queries 30 ms |
-| Snapshot codec, 2 000 entities with a 32-byte payload | full state 78.5 B/entity; delta (position, velocity, one payload byte changed) 31.2 B/entity; 2.3 ms to encode, decode and acknowledge all of it |
-| Authority handoff, 200 entities at once, loopback UDP, 2 kHz loop | 2.6 ms mean, 3.0 ms worst; with database flush and lease transfer 3.9 ms mean, 4.5 ms worst |
-| `InMemoryDb` | 3.3 M put/s, 8.2 M get/s, 1.9 M two-record transactions/s |
-| `WalFileDb`, `Sync::None` | 1.1 M put/s, 0.65 M transactions/s |
-| `WalFileDb`, `Sync::Flush` (default) | 0.21 M put/s, 0.19 M transactions/s; compaction of a 10 MiB log 3 ms; reopen from snapshot 3 ms |
-| `AsyncDbService` | 0.32 µs per request on the tick thread; 1.1 M operations/s end to end |
-| Write-behind | 600 000 dirty marks (0.13 µs each) → 1 000 database writes |
+| `InterestGraph`, 50 000 entities over 20 × 20 km at 10^9 cm, 500 observers, a quarter of the world moving each tick | sync 5.6 ms per tick; one query 51 µs (6 171 relevant entities per observer); all 500 queries 26 ms |
+| Snapshot codec, 2 000 entities with a 32-byte payload | full state 78.5 B/entity; delta (position, velocity, one payload byte changed) 31.3 B/entity; 2.2 ms to encode, decode and acknowledge all of it |
+| Authority handoff, 200 entities at once, loopback UDP, 2 kHz loop | 3.0 ms mean, 3.2 ms worst; with database flush and lease transfer 3.7 ms mean, 4.0 ms worst |
+| `InMemoryDb` | 3.4 M put/s, 8.0 M get/s, 2.0 M two-record transactions/s |
+| `WalFileDb`, `Sync::None` | 1.1 M put/s, 0.57 M transactions/s |
+| `WalFileDb`, `Sync::Flush` (default) | 0.23 M put/s, 0.20 M transactions/s; compaction of a 10 MiB log 3 ms; reopen from snapshot 3.5 ms |
+| `AsyncDbService` | 0.29 µs per request on the tick thread; 1.2 M operations/s end to end |
+| Write-behind | 600 000 dirty marks (0.14 µs each) → 1 000 database writes |
 
 Reading the interest figure honestly: that scenario is deliberately dense (each observer sees
 12 % of a 50 000-entity world). `ServerCore` refreshes each client's interest every
@@ -97,6 +98,25 @@ is the obvious next optimisation and is not done.
   (`P2pHostMigrationRegression.cpp:343` and `:346`). It was not reproduced in 28 runs of that test
   alone and is not explained yet. With every core busy, timing bounds give way as well (bandwidth
   used below half the budget, RTT outside 80 to 220 ms, a slow-database deadline, P2P convergence).
+
+## Migration to CySkalyr (0.2.0)
+
+CyNodyr's own maths were replaced by CySkalyr's, and the tests, examples and measurements moved to
+centimetres and +Z up. Nothing was regenerated: CyNodyr stores no reference digest or replay.
+
+- Before the convention changed, the type migration alone (same values in metres) passed the six
+  suites: no behaviour change.
+- After it, `validate.py --repeat 3 --measure` passed: 6 of 6 suites three times (about 95 s per
+  pass), the examples on both transports (the prediction demo still ends with server and client
+  bit-identical), install, `tests/package` (`CyNodyr 0.2.0 on CyTransport: entity replicated`), no
+  warning under `/W4 /WX`.
+- The measurements stayed within run-to-run noise of 0.1.0 (table above). The XOR delta of a
+  position costs the same in centimetres: 31.3 B/entity against 31.2.
+- Bits that changed, with no stored reference depending on them: `nlerp` (another formula,
+  ≤ 1.8·10⁻⁷ per component), the entry distance of the rewind ray (last bits; hit or miss
+  unchanged on 200 000 probes), and the random and trigonometric sequences of the tests
+  (`cysokl::Pcg32` and `cyskalyr::sin`/`cos` instead of `<random>` and the C library: the same on
+  every platform now).
 
 ## Defects found and fixed during validation
 

@@ -152,7 +152,7 @@ public:
     [[nodiscard]] std::size_t trackedCount(const PeerId &peer) const;
 
     /// Where `peer` observes the world from. Without a view only AlwaysRelevant entities reach it.
-    void setView(const PeerId &peer, const WorldPos &position, std::uint32_t layerMask = 0xFFFFFFFFu);
+    void setView(const PeerId &peer, const cyskalyr::DVec3 &position, std::uint32_t layerMask = 0xFFFFFFFFu);
     /// The view follows `entity` (typically the avatar the client owns).
     void setViewEntity(const PeerId &peer, NetEntityId entity, std::uint32_t layerMask = 0xFFFFFFFFu);
 

@@ -112,11 +112,12 @@ CY_NET_TEST(P2p_HostCrashElectsSuccessorAndKeepsTheWorld) {
         REQUIRE(peers[i]->node->join(peers[0]->end.id, peers[0]->end.address()).ok());
     }
 
-    // The world: objects the host simulates, and a crate whose authority can move.
+    // The world (centimetres, Z up): objects the host simulates, 100 m apart, and a crate whose
+    // authority can move.
     for (int i = 0; i < kWorldObjects; ++i) {
         EntityData data;
         data.typeId = kTypeWorld;
-        data.state.position = {100.0 * i, 0.0, 0.0};
+        data.state.position = {10'000.0 * i, 0.0, 0.0};
         setCounter(data.state, 0);
         (void)peers[0]->node->spawn(data);
     }
@@ -125,7 +126,7 @@ CY_NET_TEST(P2p_HostCrashElectsSuccessorAndKeepsTheWorld) {
         EntityData data;
         data.typeId = kTypeCrate;
         data.flags = EntityFlags::TransferableAuthority;
-        data.state.position = {5.0, 1.0, 5.0};
+        data.state.position = {500.0, 500.0, 100.0}; // 1 m above the ground
         peers[0]->node->callbacks.onSpawnResult = [&](std::uint32_t, NetEntityId id) { crate = id; };
         (void)peers[0]->node->spawn(data);
         PeerSide *raw = peers[0].get();
@@ -151,18 +152,18 @@ CY_NET_TEST(P2p_HostCrashElectsSuccessorAndKeepsTheWorld) {
                 if (side->avatarRequest == 0) {
                     EntityData data;
                     data.typeId = kTypeAvatar;
-                    data.state.position = {0.0, 0.0, 10.0 * static_cast<double>(peers.size())};
+                    data.state.position = {0.0, 1'000.0 * static_cast<double>(peers.size()), 0.0};
                     side->avatarState = data.state;
                     side->awaitingAvatar = true; // set before spawn(): the host answers synchronously
                     side->avatarRequest = node.spawn(data);
                 }
                 if (moving && side->avatar.valid() && node.hasAuthority(side->avatar)) {
-                    side->avatarState.position.x += 0.05;
+                    side->avatarState.position.x += 5.0; // 5 cm forward per step
                     setCounter(side->avatarState, counterOf(EntityData{.state = side->avatarState}) + 1);
                     (void)node.setState(side->avatar, side->avatarState);
                 }
                 if (moving && side.get() == crateHolder && node.hasAuthority(crate)) {
-                    side->crateState.position.y += 0.01;
+                    side->crateState.position.z += 1.0; // lifted 1 cm per step
                     (void)node.setState(crate, side->crateState);
                 }
                 if (moving && node.isHost()) {
@@ -172,7 +173,7 @@ CY_NET_TEST(P2p_HostCrashElectsSuccessorAndKeepsTheWorld) {
                         if (data.typeId == kTypeWorld && data.authority == node.localNode()) {
                             EntityState state = data.state;
                             setCounter(state, counterOf(data) + 1);
-                            state.position.z += 0.01;
+                            state.position.y += 1.0;
                             updates.emplace_back(id, std::move(state));
                         }
                     });
@@ -253,8 +254,8 @@ CY_NET_TEST(P2p_HostCrashElectsSuccessorAndKeepsTheWorld) {
     {
         EntityData data;
         CHECK(peers[1]->node->getEntity(crate, data) && data.authority == crateHolder->node->localNode());
-        CHECK(data.state.position.y > 1.5); // carol moved it and everybody saw it
-        CHECK(peers[1]->node->getEntity(peers[3]->avatar, data) && data.state.position.x > 3.0);
+        CHECK(data.state.position.z > 150.0); // carol lifted it and everybody saw it
+        CHECK(peers[1]->node->getEntity(peers[3]->avatar, data) && data.state.position.x > 300.0);
     }
 
     // --- Kill the host, twice --------------------------------------------------------------------
@@ -486,7 +487,7 @@ CY_NET_TEST(HostSession_SameGameCodeOnEveryTopology) {
     data.typeId = kTypeWorld;
     data.flags = EntityFlags::AlwaysRelevant;
     data.authority = s.localNode();
-    data.state.position = {1.0, 2.0, 3.0};
+    data.state.position = {100.0, 300.0, 200.0};
     const NetEntityId serverEntity = s.server()->world().spawn(data).id;
     NetEntityId hostEntity{};
     h.peer()->callbacks.onSpawnResult = [&](std::uint32_t, NetEntityId id) { hostEntity = id; };
@@ -496,7 +497,7 @@ CY_NET_TEST(HostSession_SameGameCodeOnEveryTopology) {
     const auto play = [&](HostSession &authority, HostSession &observer, NetEntityId id, std::int64_t now) {
         EntityData current;
         if (authority.getEntity(id, current) && authority.hasAuthority(id)) {
-            current.state.position.x += 1.0;
+            current.state.position.x += 100.0;
             CHECK(authority.setState(id, current.state).ok());
         }
         authority.tick(now);
@@ -517,7 +518,7 @@ CY_NET_TEST(HostSession_SameGameCodeOnEveryTopology) {
     };
     const auto sees = [&](HostSession &observer, NetEntityId id) {
         EntityData seen;
-        return observer.ready() && observer.getEntity(id, seen) && seen.state.position.x == 31.0;
+        return observer.ready() && observer.getEntity(id, seen) && seen.state.position.x == 3'100.0;
     };
     CHECK(cytest::pumpUntil(15'000, step, [&] { return steps == 30 && sees(c, serverEntity) && sees(p, hostEntity); }));
     CHECK(c.entityCount() == 1 && p.entityCount() == 1);

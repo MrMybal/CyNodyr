@@ -1,7 +1,8 @@
 #include <cynodyr/core/ClockSync.h>
 
+#include <cyskalyr/core/Scalar.h>
+
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 namespace cynodyr {
@@ -60,7 +61,7 @@ void ClockSync::addSample(TimeUs rttUs, TimeUs offsetUs) {
         srttUs_ = rtt;
         rttVarUs_ = rtt / 2.0;
     } else {
-        rttVarUs_ = 0.75 * rttVarUs_ + 0.25 * std::abs(srttUs_ - rtt);
+        rttVarUs_ = 0.75 * rttVarUs_ + 0.25 * cyskalyr::abs(srttUs_ - rtt);
         srttUs_ = 0.875 * srttUs_ + 0.125 * rtt;
     }
     recompute();
@@ -75,7 +76,7 @@ void ClockSync::recompute() {
     for (std::size_t i = 0; i < best; ++i) {
         sum += static_cast<double>(sorted[i].offsetUs);
     }
-    offsetUs_ = static_cast<TimeUs>(std::llround(sum / static_cast<double>(best)));
+    offsetUs_ = cyskalyr::roundToI64(sum / static_cast<double>(best));
 }
 
 void ClockSync::reset() noexcept {

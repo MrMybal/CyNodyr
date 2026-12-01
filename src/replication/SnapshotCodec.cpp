@@ -32,7 +32,7 @@ constexpr std::size_t kMaxNacksQueued = 256;
 }
 
 /// A coordinate is sent as the XOR of its bit pattern with the baseline's, low bytes only: a move
-/// of a few metres at 10^7 m leaves the sign, the exponent and the top of the mantissa unchanged.
+/// of a few metres at 10^4 km leaves the sign, the exponent and the top of the mantissa unchanged.
 /// Lossless: the receiver rebuilds the exact double.
 void writeCoordinate(ByteWriter &out, double baseline, double current) {
     std::uint64_t diff = bitsOf(baseline) ^ bitsOf(current);
@@ -76,8 +76,8 @@ void encodeEntity(const EntityData &baseline, const EntityData &current, const I
     mask |= bitsOf(b.position.x) != bitsOf(c.position.x) ? kPosX : 0;
     mask |= bitsOf(b.position.y) != bitsOf(c.position.y) ? kPosY : 0;
     mask |= bitsOf(b.position.z) != bitsOf(c.position.z) ? kPosZ : 0;
-    mask |= std::memcmp(&b.rotation, &c.rotation, sizeof(Quat)) != 0 ? kRotation : 0;
-    mask |= std::memcmp(&b.velocity, &c.velocity, sizeof(Vec3f)) != 0 ? kVelocity : 0;
+    mask |= std::memcmp(&b.rotation, &c.rotation, sizeof(cyskalyr::Quat)) != 0 ? kRotation : 0;
+    mask |= std::memcmp(&b.velocity, &c.velocity, sizeof(cyskalyr::Vec3)) != 0 ? kVelocity : 0;
     mask |= b.payload != c.payload ? kPayload : 0;
     const bool meta = baseline.typeId != current.typeId || baseline.owner != current.owner ||
                       baseline.authority != current.authority || baseline.flags != current.flags ||

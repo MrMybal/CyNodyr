@@ -2,7 +2,7 @@
 
 /// @file ZoneDirectory.h
 /// The map of a meshed world: which SimNode simulates which region of space. Zones are axis-aligned
-/// boxes in Large World Coordinates (doubles; build them from SectorCoord with fromSectors()), with
+/// boxes in Large World Coordinates (doubles; build them from cyskalyr::SectorCoord with fromSectors()), with
 /// an inclusive minimum and an exclusive maximum so that adjacent zones never both contain a point.
 ///
 /// The ReplicationLayer owns the directory and sends it to every SimNode whenever it changes
@@ -20,7 +20,7 @@ namespace cynodyr {
 
 struct Zone {
     ZoneId id{kInvalidZone};
-    Aabb3d bounds{};
+    cyskalyr::DAabb bounds{};
     NodeId node{kInvalidNode}; ///< The SimNode that simulates the zone.
     ZoneId parent{kInvalidZone}; ///< The zone it was split from, to which it can be merged back.
 
@@ -36,21 +36,21 @@ public:
 
     /// Adds a zone. @return its id, or InvalidArgument (empty box, null node) or AlreadyExists when
     /// it overlaps an existing zone.
-    Result<ZoneId> addZone(const Aabb3d &bounds, NodeId node, ZoneId parent = kInvalidZone);
+    Result<ZoneId> addZone(const cyskalyr::DAabb &bounds, NodeId node, ZoneId parent = kInvalidZone);
     bool removeZone(ZoneId id);
     /// Hands the zone to another node.
     bool assign(ZoneId id, NodeId node);
 
     [[nodiscard]] const Zone *find(ZoneId id) const noexcept;
-    [[nodiscard]] const Zone *zoneAt(const WorldPos &position) const noexcept;
+    [[nodiscard]] const Zone *zoneAt(const cyskalyr::DVec3 &position) const noexcept;
     /// The node that simulates `position`; kInvalidNode outside every zone.
-    [[nodiscard]] NodeId nodeAt(const WorldPos &position) const noexcept;
+    [[nodiscard]] NodeId nodeAt(const cyskalyr::DVec3 &position) const noexcept;
     [[nodiscard]] std::vector<ZoneId> zonesOf(NodeId node) const;
     [[nodiscard]] bool ownsAny(NodeId node) const noexcept;
 
     /// Appends the nodes, other than `exclude`, that simulate a zone within `margin` of `position`:
     /// the nodes that need a ghost of an entity standing there.
-    void nodesNear(const WorldPos &position, double margin, NodeId exclude, std::vector<NodeId> &out) const;
+    void nodesNear(const cyskalyr::DVec3 &position, double margin, NodeId exclude, std::vector<NodeId> &out) const;
     /// Zones whose box is within `margin` of the box of `id`.
     [[nodiscard]] std::vector<ZoneId> neighbors(ZoneId id, double margin = 0.0) const;
 
@@ -66,9 +66,9 @@ public:
     [[nodiscard]] bool read(ByteReader &in);
 
     /// The box that covers the sectors [min, maxExclusive).
-    [[nodiscard]] static Aabb3d fromSectors(const SectorCoord &min, const SectorCoord &maxExclusive,
-                                            double sectorSize = kDefaultSectorSize) noexcept {
-        return {sectorOrigin(min, sectorSize), sectorOrigin(maxExclusive, sectorSize)};
+    [[nodiscard]] static cyskalyr::DAabb fromSectors(const cyskalyr::SectorCoord &min, const cyskalyr::SectorCoord &maxExclusive,
+                                            double sectorSize = cyskalyr::kDefaultSectorSize) noexcept {
+        return {cyskalyr::sectorOrigin(min, sectorSize), cyskalyr::sectorOrigin(maxExclusive, sectorSize)};
     }
 
 private:

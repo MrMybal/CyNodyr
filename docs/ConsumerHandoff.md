@@ -1,8 +1,9 @@
 # CyNodyr — consumer handoff
 
 What **Cyngine**, **CyOrbe**, **Cyphys**, **CyPylor** and **CyKive** can rely on, what each has to
-provide, and what is deliberately left to them. CyNodyr 0.1.0, wire protocol revision 1, built
-against CyTransport 0.1.1.
+provide, and what is deliberately left to them. CyNodyr 0.2.0, wire protocol revision 2, built
+against CyTransport 0.1.1 and CySkalyr 0.8.0 (CySokl 0.2.0); it requires CySkalyr 0.7 or later
+within 0.x.
 
 CyNodyr compiles and passes all of its tests without any of these libraries. Every integration
 point below is an interface CyNodyr already calls; nothing has to change inside CyNodyr to plug a
@@ -11,14 +12,14 @@ consumer in.
 ## 1. Linking
 
 ```cmake
-find_package(CyNodyr CONFIG REQUIRED)                       # brings CyTransport::CyTransport
+find_package(CyNodyr CONFIG REQUIRED)       # brings CyTransport::CyTransport and CySkalyr::CySkalyr
 find_package(CyTransport CONFIG REQUIRED COMPONENTS Udp)    # the application picks a backend
 target_link_libraries(app PRIVATE CyNodyr::CyNodyr CyTransport::Udp)
 ```
 
 | Target | Contents |
 | --- | --- |
-| `CyNodyr::Core` | Everything: protocol, replication, real-time, the three topologies, meshing, database. Static library, depends on `CyTransport::CyTransport` (header-only contract) and threads. |
+| `CyNodyr::Core` | Everything: protocol, replication, real-time, the three topologies, meshing, database. Static library, depends on `CyTransport::CyTransport` (header-only contract), `CySkalyr::CySkalyr` (public: its types are in CyNodyr's API; it brings CySokl and the `-ffp-contract=off` option) and threads. The CySkalyr and CySokl install prefixes must be in `CMAKE_PREFIX_PATH`. |
 | `CyNodyr::CyNodyr` | Alias of `Core`; link this one. |
 | `CyNodyr::CyKiveCodec` | **Not shipped yet.** Reserved for the CyKive bridge (§6). |
 | `CyNodyr::DbSql` | **Not shipped yet.** Reserved for SQL/Redis backends (§7). |
@@ -41,7 +42,8 @@ target_link_libraries(app PRIVATE CyNodyr::CyNodyr CyTransport::Udp)
 | **Never trusts** | Every inbound frame is bounded, parsed with a reader that cannot read out of bounds, rate limited per `PeerId`, and checked for ownership or authority before it has an effect. |
 | **Time** | Components take `TimeUs now` from `cynodyr::monotonicNowUs()`. Pass the same clock everywhere. |
 | **Identity** | `NodeId` names a participant of a session (server, SimNode, layer, client, peer); `NetEntityId` is 64-bit, allocated without coordination (low 16 bits: allocating node). Only nodes with an id ≤ 0xFFFF allocate entities. |
-| **Positions** | Always `WorldPos` = `Vec3d` (double3), bit-exact on the wire. `SectorCoord` + local `Vec3f` helpers are in `core/Types.h`. |
+| **Positions** | CySkalyr's types and convention: `cyskalyr::DVec3` (f64) world positions in **centimetres**, **+X forward, +Y right, +Z up**, left-handed; `cyskalyr::Quat` rotations and `cyskalyr::Vec3` velocities (cm/s) in f32. Bit-exact on the wire. Sectors (`cyskalyr::SectorCoord`, `lwc/Sectors.h`) and boxes (`cyskalyr::DAabb`) are CySkalyr's too. Convert at the game's boundaries, never inside CyNodyr. |
+| **Determinism** | Same rules as CySkalyr: never `-ffast-math`, `/fp:fast`, `-march=native`; keep the propagated `-ffp-contract=off`. Check `cynodyr::libraryFloatEnvironmentIsStrict()`, `cyskalyr::libraryFloatEnvironmentIsStrict()` and `cyskalyr::linkedVersion() == cyskalyr::kCySkalyrVersion` once at start-up. |
 
 ## 3. Cyngine (engine integration)
 

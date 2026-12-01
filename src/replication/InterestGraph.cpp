@@ -1,7 +1,9 @@
 #include <cynodyr/replication/InterestGraph.h>
 
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
+
 #include <algorithm>
-#include <cmath>
 
 namespace cynodyr {
 
@@ -9,7 +11,7 @@ InterestGraph::InterestGraph(const InterestConfig &config) : config_(config) {
     std::sort(config_.tiers.begin(), config_.tiers.end(),
               [](const RateTier &a, const RateTier &b) { return a.maxDistance < b.maxDistance; });
     if (config_.tiers.empty()) {
-        config_.tiers.push_back({1000.0, 30.0});
+        config_.tiers.push_back({100'000.0, 30.0}); // 1 km
     }
     if (config_.leaveHysteresis < 1.0) {
         config_.leaveHysteresis = 1.0;
@@ -21,12 +23,13 @@ InterestGraph::InterestGraph(const InterestConfig &config) : config_(config) {
         maxRate_ = std::max(maxRate_, tier.hz);
         minRate_ = std::min(minRate_, tier.hz);
     }
-    cellSize_ = config_.cellSize > 0.0 ? config_.cellSize : std::max(1.0, range_ * config_.leaveHysteresis / 4.0);
+    cellSize_ = config_.cellSize > 0.0 ? config_.cellSize : std::max(100.0, range_ * config_.leaveHysteresis / 4.0);
 }
 
-InterestGraph::CellKey InterestGraph::cellOf(const WorldPos &p) const noexcept {
-    return {static_cast<std::int64_t>(std::floor(p.x / cellSize_)), static_cast<std::int64_t>(std::floor(p.y / cellSize_)),
-            static_cast<std::int64_t>(std::floor(p.z / cellSize_))};
+InterestGraph::CellKey InterestGraph::cellOf(const cyskalyr::DVec3 &p) const noexcept {
+    // Saturated at the ends of the i64 range, 0 for NaN: defined for every position.
+    return {cyskalyr::floorToI64(p.x / cellSize_), cyskalyr::floorToI64(p.y / cellSize_),
+            cyskalyr::floorToI64(p.z / cellSize_)};
 }
 
 void InterestGraph::addToCell(NetEntityId id, Entry &entry) {
@@ -55,7 +58,7 @@ void InterestGraph::removeFromCell(const Entry &entry) {
     }
 }
 
-void InterestGraph::upsert(NetEntityId id, const WorldPos &position, std::uint32_t layerMask, bool alwaysRelevant) {
+void InterestGraph::upsert(NetEntityId id, const cyskalyr::DVec3 &position, std::uint32_t layerMask, bool alwaysRelevant) {
     const CellKey cell = cellOf(position);
     const auto it = entries_.find(id);
     if (it == entries_.end()) {
@@ -147,7 +150,7 @@ double InterestGraph::rateAt(double distance, double rangeScale) const noexcept 
     return 0.0;
 }
 
-void InterestGraph::consider(NetEntityId id, const WorldPos &position, std::uint32_t layerMask, bool always,
+void InterestGraph::consider(NetEntityId id, const cyskalyr::DVec3 &position, std::uint32_t layerMask, bool always,
                              const Observer &observer, std::vector<Relevance> &out) const {
     if ((layerMask & observer.layerMask) == 0) {
         return;
@@ -156,7 +159,7 @@ void InterestGraph::consider(NetEntityId id, const WorldPos &position, std::uint
     const double outer = reach * config_.leaveHysteresis;
     const double dSq = lengthSquared(position - observer.position);
     if (always) {
-        const double d = std::sqrt(dSq);
+        const double d = cyskalyr::sqrt(dSq);
         const double hz = rateAt(d, observer.rangeScale);
         out.push_back({id, d, hz > 0.0 ? hz : minRate_});
         return;
@@ -164,7 +167,7 @@ void InterestGraph::consider(NetEntityId id, const WorldPos &position, std::uint
     if (dSq > outer * outer) {
         return; // the common rejection, without a square root
     }
-    const double d = std::sqrt(dSq);
+    const double d = cyskalyr::sqrt(dSq);
     out.push_back({id, d, d <= reach ? rateAt(d, observer.rangeScale) : 0.0});
 }
 
@@ -179,7 +182,7 @@ void InterestGraph::query(const Observer &observer, std::vector<Relevance> &out)
         return; // no viewpoint: nothing spatial is relevant, not even what stands exactly there
     }
     const double reach = range_ * observer.rangeScale * config_.leaveHysteresis;
-    const WorldPos &p = observer.position;
+    const cyskalyr::DVec3 &p = observer.position;
     const CellKey lo = cellOf({p.x - reach, p.y - reach, p.z - reach});
     const CellKey hi = cellOf({p.x + reach, p.y + reach, p.z + reach});
     const double spanCells = static_cast<double>(hi.x - lo.x + 1) * static_cast<double>(hi.y - lo.y + 1) *

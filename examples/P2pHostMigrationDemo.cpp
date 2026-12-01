@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 5; ++i) { // world objects, simulated by whoever hosts
         EntityData crate;
         crate.typeId = typeId("Crate");
-        crate.state.position = {10.0 * i, 0.0, 0.0};
+        crate.state.position = {1'000.0 * i, 0.0, 0.0}; // centimetres: 10 m apart
         (void)players[0]->node->spawn(crate);
     }
 
@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
                 (void)node.spawn(avatar); // owned and simulated by this peer
             }
             if (player->avatar.valid() && node.hasAuthority(player->avatar)) {
-                player->state.position.x += 0.1;
+                player->state.position.x += 10.0; // 10 cm forward per step
                 (void)node.setState(player->avatar, player->state);
             }
             if (node.isHost()) {
@@ -76,7 +76,7 @@ int main(int argc, char **argv) {
                 node.forEachEntity([&](NetEntityId id, const EntityData &data) {
                     if (data.typeId == typeId("Crate")) {
                         EntityState state = data.state;
-                        state.position.y += 0.01;
+                        state.position.z += 1.0; // rises 1 cm per step (Z up)
                         moved.emplace_back(id, state);
                     }
                 });

@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build import ROOT, find_cmake, find_cytransport  # noqa: E402
+from build import ROOT, DEPENDENCIES, add_prefix_options, find_cmake, find_dependency_prefixes, prefix_path  # noqa: E402
 
 EXAMPLES = ["ClientServerPredictionDemo", "P2pHostMigrationDemo", "DynamicServerMeshingDemo",
             "ServerDatabasePersistenceDemo"]
@@ -47,7 +47,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build-dir", default="build/dev")
     parser.add_argument("--config", default="Release")
-    parser.add_argument("--cytransport-prefix", default=None)
+    add_prefix_options(parser)
     parser.add_argument("--generator", default=None)
     parser.add_argument("--repeat", type=int, default=1, help="run the regression tests this many times")
     parser.add_argument("--measure", action="store_true", help="also run the measurements")
@@ -56,13 +56,13 @@ def main() -> None:
 
     cmake = find_cmake()
     ctest = str(Path(cmake).with_name("ctest.exe" if os.name == "nt" else "ctest"))
-    cytransport = find_cytransport(args.cytransport_prefix)
-    if cytransport is None:
-        sys.exit("CyTransport install not found: pass --cytransport-prefix or set CYTRANSPORT_PREFIX")
+    prefixes = find_dependency_prefixes(args)
     build_dir = (ROOT / args.build_dir).resolve()
 
     build = [sys.executable, str(ROOT / "scripts/build.py"), "--build-dir", args.build_dir, "--config", args.config,
-             "--cytransport-prefix", str(cytransport), "--install", "--prefix", args.prefix]
+             "--install", "--prefix", args.prefix]
+    for name, prefix in zip(DEPENDENCIES, prefixes):
+        build += [f"--{name.lower()}-prefix", str(prefix)]
     if args.generator:
         build += ["--generator", args.generator]
     run(build)
@@ -79,7 +79,7 @@ def main() -> None:
 
     package_dir = ROOT / "build/package"
     configure = [cmake, "-S", str(ROOT / "tests/package"), "-B", str(package_dir),
-                 f"-DCMAKE_PREFIX_PATH={Path(args.prefix).as_posix()};{cytransport.as_posix()}",
+                 f"-DCMAKE_PREFIX_PATH={Path(args.prefix).as_posix()};{prefix_path(prefixes)}",
                  f"-DCMAKE_BUILD_TYPE={args.config}"]
     if args.generator:
         configure += ["-G", args.generator]

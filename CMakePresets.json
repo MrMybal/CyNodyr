@@ -39,13 +39,13 @@
         },
         {
             "name": "android-arm64",
-            "displayName": "Android arm64-v8a (needs ANDROID_NDK_HOME, Ninja and an Android CyTransport install)",
+            "displayName": "Android arm64-v8a (needs ANDROID_NDK_HOME, Ninja and Android CyTransport, CySkalyr and CySokl installs)",
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}",
             "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
-                "CMAKE_FIND_ROOT_PATH": "$env{CYTRANSPORT_ANDROID_PREFIX}",
+                "CMAKE_FIND_ROOT_PATH": "$env{CYTRANSPORT_ANDROID_PREFIX};$env{CYSKALYR_ANDROID_PREFIX};$env{CYSOKL_ANDROID_PREFIX}",
                 "ANDROID_ABI": "arm64-v8a",
                 "ANDROID_PLATFORM": "android-24"
             }

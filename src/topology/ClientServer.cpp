@@ -1,7 +1,8 @@
 #include <cynodyr/topology/ClientServer.h>
 
+#include <cyskalyr/core/Scalar.h>
+
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace cynodyr {
@@ -122,7 +123,7 @@ std::size_t ServerCore::trackedCount(const PeerId &peer) const {
     return client == nullptr ? 0 : client->sender->trackedCount();
 }
 
-void ServerCore::setView(const PeerId &peer, const WorldPos &position, std::uint32_t layerMask) {
+void ServerCore::setView(const PeerId &peer, const cyskalyr::DVec3 &position, std::uint32_t layerMask) {
     if (Client *client = findClient(peer)) {
         client->view.position = position;
         client->view.layerMask = layerMask;
@@ -906,7 +907,7 @@ void ClientCore::update(TimeUs now) {
     // Client frame: acknowledgements, then as many of the newest unacknowledged inputs as fit.
     scratch_.clear();
     scratch_.u8(kClientFrameKind);
-    scratch_.varU(static_cast<std::uint64_t>(std::llround(std::max(0.0, clock_.rttMs()))));
+    scratch_.varU(static_cast<std::uint64_t>(cyskalyr::roundToI64(std::max(0.0, clock_.rttMs()))));
     receiver_.writeAck(scratch_);
     std::size_t first = inputs_.size() > config_.inputRedundancy ? inputs_.size() - config_.inputRedundancy : 0;
     std::size_t bytes = scratch_.size() + 2;

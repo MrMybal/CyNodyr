@@ -1,8 +1,8 @@
 // Milestone 1: authoritative client-server replication under a hostile network.
 //
 // One server and eight clients, on CyTransport::Loopback and CyTransport::Udp, with 120 ms of ping,
-// 8 % of loss and 20 ms of jitter. Checks exact convergence, interest filtering at 10^7 m, adaptive
-// rates, the bandwidth budget, RPC authorisation and the anti-flood limiter.
+// 8 % of loss and 20 ms of jitter. Checks exact convergence, interest filtering at 10^9 cm (10^4 km),
+// adaptive rates, the bandwidth budget, RPC authorisation and the anti-flood limiter.
 
 #include "TestHarness.h"
 #include "TestNet.h"
@@ -10,7 +10,9 @@
 #include <cynodyr/core/Hash.h>
 #include <cynodyr/topology/ClientServer.h>
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
+
 #include <map>
 #include <set>
 #include <string>
@@ -31,13 +33,13 @@ constexpr TypeId kTypeGameState = typeId("GameState");
 
 constexpr int kClientCount = 8;
 constexpr std::size_t kClientCountZ = 8;
-constexpr double kRange = 1000.0;
-const WorldPos kClusterA{0.0, 0.0, 0.0};
-const WorldPos kClusterB{1.0e7, 1.0e7, -1.0e7}; // ten thousand kilometres away on every axis
+constexpr double kRange = 100'000.0; // 1 km
+const cyskalyr::DVec3 kClusterA{0.0, 0.0, 0.0};
+const cyskalyr::DVec3 kClusterB{1.0e9, -1.0e9, 1.0e9}; // ten thousand kilometres away on every axis
 
 struct Npc {
     NetEntityId id;
-    WorldPos base;
+    cyskalyr::DVec3 base;
     double amplitude;
     double phase;
     bool atB;
@@ -61,7 +63,7 @@ std::vector<std::uint8_t> bytesOf(std::string_view text) { return {text.begin(),
 CY_TEST(Snapshot_RecoversWhenTheReceiverLostItsBaseline) {
     EntityWorld world(1);
     EntityData data;
-    data.state.position = {1.0e7, 1.0, 2.0};
+    data.state.position = {1.0e9, 200.0, 100.0}; // 10^4 km away
     data.state.payload = {1, 2, 3, 4};
     const NetEntityId id = world.spawn(data).id;
     SnapshotLimits limits;
@@ -89,7 +91,7 @@ CY_TEST(Snapshot_RecoversWhenTheReceiverLostItsBaseline) {
             CHECK(sender.onAck(reader));
         }
     };
-    const auto move = [&] { world.mutate(id, [](EntityData &d) { d.state.position.x += 0.25; }); };
+    const auto move = [&] { world.mutate(id, [](EntityData &d) { d.state.position.x += 25.0; }); };
 
     send();
     acknowledge(true); // version 1 is the confirmed baseline
@@ -131,7 +133,8 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
     REQUIRE(serverEnd.backend != nullptr);
     ServerConfig config;
     config.tickRate = 60;
-    config.interest.tiers = {{50.0, 60.0}, {150.0, 20.0}, {400.0, 5.0}, {kRange, 1.0}};
+    // 50 m, 150 m, 400 m, 1 km.
+    config.interest.tiers = {{5'000.0, 60.0}, {15'000.0, 20.0}, {40'000.0, 5.0}, {kRange, 1.0}};
     config.bandwidth.maxBps = 96'000; // 12 kB/s per client: less than "everything, every tick" needs
     config.bandwidth.minBps = 96'000;
     config.rpcLimit = {30.0, 60.0};
@@ -152,12 +155,12 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
     };
     server.core().callbacks.onClientJoined = [&](const PeerId &peer, NodeId node) {
         const int index = indexOf.at(peer);
-        const WorldPos &cluster = index < kClientCount / 2 ? kClusterA : kClusterB;
+        const cyskalyr::DVec3 &cluster = index < kClientCount / 2 ? kClusterA : kClusterB;
         EntityData data;
         data.typeId = kTypeAvatar;
         data.owner = node;
         data.authority = config.nodeId;
-        data.state.position = cluster + Vec3d{2.0 * index, 0.0, 1.0};
+        data.state.position = cluster + cyskalyr::DVec3{200.0 * index, 100.0, 0.0};
         avatars[static_cast<std::size_t>(index)] = world.spawn(data).id;
         // Client 0 also sees the "admin" layer.
         server.core().setViewEntity(peer, avatars[static_cast<std::size_t>(index)], index == 0 ? 3u : 1u);
@@ -174,11 +177,11 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
     ownedOnly.requireOwnership = true;
     REQUIRE(server.rpc().bind(RpcKind::Server, kRpcJump, [&](const RpcContext &context, ByteReader &args) {
         const double height = args.f64();
-        if (!args.ok() || height <= 0.0 || height > 3.0) {
+        if (!args.ok() || height <= 0.0 || height > 300.0) { // 3 m
             return Status{ErrorCode::InvalidArgument}; // the server validates what a client asks for
         }
         ++jumps;
-        world.mutate(context.entity, [&](EntityData &d) { d.state.position.y += height; });
+        world.mutate(context.entity, [&](EntityData &d) { d.state.position.z += height; });
         return Status{};
     }, ownedOnly).ok());
     REQUIRE(server.rpc().bind(RpcKind::Server, kRpcEmote, [&](const RpcContext &, ByteReader &) {
@@ -188,37 +191,38 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
 
     // --- World -------------------------------------------------------------------------------------
     std::vector<Npc> npcs;
-    const auto spawnNpc = [&](const WorldPos &cluster, bool atB, double dist, double angle, std::uint32_t layer) {
+    const auto spawnNpc = [&](const cyskalyr::DVec3 &cluster, bool atB, double dist, double angle, std::uint32_t layer) {
         EntityData data;
         data.typeId = kTypeNpc;
         data.authority = config.nodeId;
         data.layerMask = layer;
-        const WorldPos base = cluster + Vec3d{dist * std::cos(angle), 0.0, dist * std::sin(angle)};
+        const cyskalyr::DVec3 base =
+            cluster + cyskalyr::DVec3{dist * cyskalyr::cos(angle), dist * cyskalyr::sin(angle), 0.0};
         data.state.position = base;
         data.state.payload = {0, 0, 0, 0, 7, 7, 7, 7};
         const NetEntityId id = world.spawn(data).id;
-        npcs.push_back({id, base, 5.0 + std::fmod(dist, 11.0), angle, atB});
+        npcs.push_back({id, base, 500.0 + cyskalyr::fmod(dist, 1'100.0), angle, atB});
         return id;
     };
     for (int i = 0; i < 40; ++i) {
         // Distances from 10 m to 880 m: every rate tier is populated, nothing in the hysteresis band.
-        const double dist = 10.0 + 22.0 * i + 0.37 * i;
+        const double dist = 1'000.0 + 2'200.0 * i + 37.0 * i;
         spawnNpc(kClusterA, false, dist, 0.7 * i, 1);
         spawnNpc(kClusterB, true, dist, 1.3 * i, 1);
     }
     std::vector<NetEntityId> nowhere;
     for (int i = 0; i < 10; ++i) {
-        nowhere.push_back(spawnNpc({5.0e6 + 10.0 * i, 0.0, 0.0}, false, 5.0, 0.3 * i, 1));
+        nowhere.push_back(spawnNpc({5.0e8 + 1'000.0 * i, 0.0, 0.0}, false, 500.0, 0.3 * i, 1));
     }
     std::vector<NetEntityId> adminOnly;
     for (int i = 0; i < 5; ++i) {
-        adminOnly.push_back(spawnNpc(kClusterA, false, 30.0 + i, 2.0 + i, 2));
+        adminOnly.push_back(spawnNpc(kClusterA, false, 3'000.0 + 100.0 * i, 2.0 + i, 2));
     }
     EntityData gameState;
     gameState.typeId = kTypeGameState;
     gameState.authority = config.nodeId;
     gameState.flags = EntityFlags::AlwaysRelevant;
-    gameState.state.position = {123.0, 456.0, 789.0};
+    gameState.state.position = {12'300.0, 78'900.0, 45'600.0};
     gameState.state.payload = bytesOf("round=1");
     const NetEntityId gameStateId = world.spawn(gameState).id;
 
@@ -277,11 +281,12 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
         simTime += 1.0 / 60.0;
         for (const Npc &npc : npcs) {
             world.mutate(npc.id, [&](EntityData &d) {
-                // Cluster B moves by fractions of a millimetre around 10^7 m: only doubles hold that.
+                // Cluster B moves by millimetres around 10^9 cm (10^4 km): only doubles hold that.
                 const double scale = npc.atB ? 0.0004 : 1.0;
-                d.state.position.x = npc.base.x + scale * npc.amplitude * std::sin(simTime * 1.7 + npc.phase);
-                d.state.position.z = npc.base.z + scale * npc.amplitude * std::cos(simTime * 1.3 + npc.phase);
-                d.state.velocity = {static_cast<float>(std::cos(simTime)), 0.0f, static_cast<float>(simTime)};
+                d.state.position.x = npc.base.x + scale * npc.amplitude * cyskalyr::sin(simTime * 1.7 + npc.phase);
+                d.state.position.y = npc.base.y + scale * npc.amplitude * cyskalyr::cos(simTime * 1.3 + npc.phase);
+                d.state.velocity = {static_cast<float>(100.0 * cyskalyr::cos(simTime)),
+                                    static_cast<float>(100.0 * simTime), 0.0f};
                 d.state.payload[0] = static_cast<std::uint8_t>(d.state.payload[0] + 1);
             });
         }
@@ -328,14 +333,14 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
     const NetEntityId removed = npcs[2].id; // cluster A, second closest
     CHECK(world.destroy(removed));
     const NetEntityId exiled = npcs[4].id;  // cluster A, third closest
-    npcs[4].base = {-3.0e6, 0.0, 0.0};
+    npcs[4].base = {-3.0e8, 0.0, 0.0}; // 3000 km away
     npcs.erase(npcs.begin() + 2);
     ByteWriter jump;
-    jump.f64(1.5);
+    jump.f64(150.0); // 1.5 m
     CHECK(clients[1].client->core().sendServerRpc(kRpcJump, avatars[1], jump.view()).ok());
     CHECK(clients[1].client->core().sendServerRpc(kRpcJump, avatars[2], jump.view()).ok()); // not its avatar
     ByteWriter cheat;
-    cheat.f64(5000.0);
+    cheat.f64(500'000.0);
     CHECK(clients[2].client->core().sendServerRpc(kRpcJump, avatars[2], cheat.view()).ok()); // refused by the handler
     for (int i = 0; i < 20; ++i) {
         (void)clients[1].client->core().sendServerRpc(kRpcEmote, avatars[1], {}, false);
@@ -421,17 +426,17 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
         for (const NetEntityId id : adminOnly) {
             CHECK((core.find(id) != nullptr) == (i == 0)); // relevance layers
         }
-        // Interest filtering at 10^7 m: a client holds its own cluster only.
+        // Interest filtering at 10^9 cm: a client holds its own cluster only.
         // 40 NPCs + 4 avatars + the game state, minus the despawned and the exiled for cluster A.
         const std::size_t clusterExpected = i < kClientCount / 2 ? (40 - 2 + 4 + 1 + (i == 0 ? 5 : 0)) : (40 + 4 + 1);
         CHECK_MSG(expected == clusterExpected, std::to_string(expected) + " vs " + std::to_string(clusterExpected));
-        // Sub-millimetre motion at 10^7 m survived the wire bit for bit (checked by == above); show one.
+        // Millimetre motion at 10^9 cm survived the wire bit for bit (checked by == above); show one.
         if (i == kClientCount - 1) {
             const Replica *replica = core.find(nearB.id);
             REQUIRE(replica != nullptr);
             const double offset = replica->data.state.position.x - nearB.base.x;
-            CHECK(std::abs(replica->data.state.position.x) > 9.9e6);
-            CHECK(offset != 0.0 && std::abs(offset) < 0.01);
+            CHECK(cyskalyr::abs(replica->data.state.position.x) > 9.9e8);
+            CHECK(offset != 0.0 && cyskalyr::abs(offset) < 1.0); // under 1 cm
         }
     }
 
@@ -450,7 +455,7 @@ CY_NET_TEST(ClientServer_ConvergesFiltersAndResistsFlood) {
     }
     const NetEntity *jumper = world.find(avatars[1]);
     REQUIRE(jumper != nullptr);
-    CHECK(jumper->data.state.position.y == 1.5);
+    CHECK(jumper->data.state.position.z == 150.0);
 
     // --- Anti-flood --------------------------------------------------------------------------------
     ClientSide &flooder = clients[7];

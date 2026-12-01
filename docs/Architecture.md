@@ -55,7 +55,8 @@ handoff and the database is made by the application through two callbacks (see
 ### What each directory holds
 
 **`core/`**
-- `Types.h` — `PeerId` (alias of `cytransport::PeerId`), `Tick`, `TimeUs`, `NodeId`, `ZoneId`, `TypeId`, `RpcId`, `NetEntityId`, `Vec3d`/`WorldPos`, `Vec3f`, `Quat`, `SectorCoord`, `Aabb3d`, `monotonicNowUs()`.
+- `Types.h` — `PeerId` (alias of `cytransport::PeerId`), `Tick`, `TimeUs`, `NodeId`, `ZoneId`, `TypeId`, `RpcId`, `NetEntityId`, `monotonicNowUs()`. Positions, rotations, velocities, boxes and sectors are CySkalyr's types (`cyskalyr::DVec3`, `Quat`, `Vec3`, `DAabb`, `SectorCoord`), in centimetres, +Z up; `Types.h` includes them.
+- `Version.h` — `kVersionString`, `kWireProtocolVersion` (2), `kWireMagic`, `libraryFloatEnvironmentIsStrict()`.
 - `Status.h` — `ErrorCode`, `Status`, `Result<T>`, `fromTransport()`.
 - `Hash.h` — constexpr `xxh64`, `nameId32`, `rpcId("Name")`, `typeId("Name")`.
 - `NetSerializer.h` — `ByteWriter`, `ByteReader`, the `INetSerializer` interface and the built-in `XorDeltaSerializer` (`defaultNetSerializer()`).
@@ -249,7 +250,7 @@ checkouts (`../CyTransport/build/install`, `../../CyTransport/build/install`) ar
 
 | Target | Kind | Contents |
 |--------|------|----------|
-| `CyNodyr::Core` (`CyNodyrCore`) | static library | Every layer described above. Links `CyTransport::CyTransport` publicly and `Threads::Threads` privately |
+| `CyNodyr::Core` (`CyNodyrCore`) | static library | Every layer described above. Links `CyTransport::CyTransport` and `CySkalyr::CySkalyr` publicly, `Threads::Threads` privately |
 | `CyNodyr::CyNodyr` (`CyNodyr`) | interface library | Links `CyNodyr::Core`; the target consumers normally use |
 | `CyNodyr::CyKiveCodec` | static library, opt-in | `INetSerializer` on CyKive. Only with `CYNODYR_ENABLE_CYKIVE` |
 | `CyNodyr::DbSql` | static library, opt-in | `IDatabaseBackend` on SQL/Redis. Only with `CYNODYR_ENABLE_DB_SQL` |

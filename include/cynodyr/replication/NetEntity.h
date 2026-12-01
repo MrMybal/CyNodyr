@@ -20,10 +20,13 @@
 namespace cynodyr {
 
 /// The simulated state of an entity. `payload` is game-defined (see INetSerializer).
+/// `rotation` comes first: cyskalyr::Quat is aligned on 16 bytes, and after the 24 bytes of the
+/// position it would add padding (MSVC warning C4324, an error under /WX in every consumer).
+/// Positions are in centimetres, velocities in centimetres per second.
 struct EntityState {
-    WorldPos position{};
-    Quat rotation{};
-    Vec3f velocity{};
+    cyskalyr::Quat rotation{};
+    cyskalyr::DVec3 position{};
+    cyskalyr::Vec3 velocity{};
     std::vector<std::uint8_t> payload;
 
     friend bool operator==(const EntityState &, const EntityState &) = default;

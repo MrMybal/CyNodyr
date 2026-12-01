@@ -11,37 +11,51 @@ formats.
 
 ## Large world coordinates (LWC)
 
-Positions are `double` triples everywhere, from the simulation to the wire to the client:
+CyNodyr has no maths of its own: positions, rotations, boxes and sectors are
+[CySkalyr](../../CySkalyr)'s types, in CySkalyr's convention, shared by every Cyngine library:
+**+X forward, +Y right, +Z up, left-handed, 1 unit = 1 centimetre**. Data in metres or in another
+frame is converted where it enters or leaves the game (CySkalyr's `pointFromFrame` and friends),
+never inside CyNodyr.
 
 | Type | Meaning |
 |------|---------|
-| `Vec3d` / `WorldPos` | Absolute world position or displacement, three `double`s |
-| `Vec3f` | Three `float`s: velocities, and offsets inside a sector |
-| `SectorCoord` | Integer coordinates (`int32` x, y, z) of a cubic world sector |
-| `Aabb3d` | Axis-aligned box, `min` inclusive and `max` exclusive |
+| `cyskalyr::DVec3` | Absolute world position or displacement, three `double`s, in centimetres |
+| `cyskalyr::Vec3` | Three `float`s: velocities (cm/s), and offsets inside a sector |
+| `cyskalyr::Quat` | Rotation `(x, y, z, w)`, `float`s, aligned on 16 bytes |
+| `cyskalyr::SectorCoord` | Integer coordinates (`int64` x, y, z) of a cubic world sector |
+| `cyskalyr::DAabb` | Axis-aligned box (`lower`, `upper`); the default value is the *empty* box |
 
-`EntityState::position` is a `WorldPos`; `EntityState::velocity` is a `Vec3f` and
-`EntityState::rotation` a `Quat` (floats are enough for quantities that stay small). Positions are
-never quantised: the snapshot codec sends each coordinate as the XOR of its bit pattern with the
+`EntityState::position` is a `DVec3`; `EntityState::velocity` is a `Vec3` and
+`EntityState::rotation` a `Quat` (floats are enough for quantities that stay small; the rotation
+comes first in the structure so that its alignment adds no padding). Positions are never
+quantised: the snapshot codec sends each coordinate as the XOR of its bit pattern with the
 acknowledged baseline, which is lossless and costs only a few bytes for a small move, however far
-from the origin the entity is.
+from the origin the entity is. A `double` in centimetres still resolves a micrometre ten thousand
+kilometres away (10^9 cm).
 
-Renderers and physics engines usually want a sector plus a small local offset. The helpers convert
-both ways; `sectorSize` defaults to `kDefaultSectorSize` (1024.0 metres):
+Renderers and physics engines usually want a sector plus a small local offset. CySkalyr's
+`lwc/Sectors.h` converts both ways; `sectorSize` defaults to `cyskalyr::kDefaultSectorSize`
+(2^16 cm = 655.36 m, a power of two: every conversion is exact):
 
 ```cpp
-const WorldPos p{1.0e7 + 12.5, 3.0, -1.0e7 + 700.25};
-const SectorCoord sector = sectorOf(p);           // floor(p / sectorSize) per axis
-const Vec3f local = localInSector(p);             // offset inside the sector, as floats
-const WorldPos origin = sectorOrigin(sector);     // sector * sectorSize
-const WorldPos back = worldFromSector(sector, local);
+const cyskalyr::DVec3 p{1.0e9 + 1250.0, -1.0e9 + 70'025.0, 300.0};
+const cyskalyr::SectorCoord sector = cyskalyr::sectorOf(p);       // floor(p / sectorSize), i64
+const cyskalyr::Vec3 local = cyskalyr::localInSector(p, sector);  // offset inside the sector, floats
+const cyskalyr::DVec3 origin = cyskalyr::sectorOrigin(sector);    // sector * sectorSize
+const cyskalyr::DVec3 back = cyskalyr::worldFromSector(sector, local);
 ```
 
-`localInSector()` stays precise because the offset is always below `sectorSize`. The round trip
-through `Vec3f` is limited by float precision at that magnitude; keep the `WorldPos` when exactness
-matters. `Aabb3d` offers `contains`, `center`, `size`, `expanded`, `intersects`, `distanceTo` and
-`depthInside`; because `max` is exclusive, two boxes that share a face never both contain a point
-(this is what zones of a server mesh rely on).
+`localInSector()` stays precise because the offset is below `sectorSize`; keep the `DVec3` when
+exactness matters. `sectorOf` is defined for every input (saturated at the ends of the `int64`
+range, 0 for NaN). Zones of a server mesh are half-open boxes: CyNodyr tests membership with
+`cyskalyr::containsHalfOpen` (`[lower, upper)`), so two boxes that share a face never both contain a
+point, and overlap with `cyskalyr::overlapsInterior`. `cyskalyr::depthInside`,
+`cyskalyr::distanceSquared` (point or box) and `cyskalyr::inflated` complete the set.
+
+All of it is exact and deterministic: the same bits on every compiler and CPU, which the
+replica-versus-server and prediction-versus-server comparisons of CyNodyr rely on. CyNodyr is
+compiled with CySkalyr's rules (no FMA contraction, no fast-math);
+`cynodyr::libraryFloatEnvironmentIsStrict()` checks it at run time.
 
 ## InterestGraph
 
@@ -49,7 +63,7 @@ matters. `Aabb3d` offers `contains`, `center`, `size`, `expanded`, `intersects`,
 at what refresh rate?*
 
 ```cpp
-struct Observer  { WorldPos position; std::uint32_t layerMask{0xFFFFFFFFu}; double rangeScale{1.0}; };
+struct Observer  { cyskalyr::DVec3 position; std::uint32_t layerMask{0xFFFFFFFFu}; double rangeScale{1.0}; };
 struct Relevance { NetEntityId id; double distance; double hz; };
 
 InterestGraph graph(config);                 // InterestConfig
@@ -64,7 +78,8 @@ Entities are stored in a hash map of cells keyed by three 64-bit integers
 (`floor(position / cellSize)` per axis). Only occupied cells exist, so the cost depends on where
 entities are, not on the size of the world: clusters ten thousand kilometres apart cost the same as
 clusters side by side. The cell edge is `InterestConfig::cellSize`; when it is 0 the graph uses a
-quarter of `range × leaveHysteresis`, with a floor of 1 metre.
+quarter of `range × leaveHysteresis`, with a floor of 100 cm (1 metre). Cell coordinates come
+from `cyskalyr::floorToI64`, defined for every position.
 
 Each cell stores, contiguously, what a query needs about its entities: id, position and layer
 mask. A query therefore reads the cells it visits and nothing else; it does no per-entity lookup.
@@ -85,18 +100,18 @@ the entries whose entity is gone. `ServerCore::replicate()` calls it every tick.
 
 `InterestConfig::tiers` maps distance bands to refresh rates. The default:
 
-| Up to (metres) | Refresh rate (Hz) |
-|----------------|-------------------|
-| 60 | 60 |
-| 200 | 30 |
-| 600 | 10 |
-| 1500 | 4 |
-| 4000 | 1 |
+| Up to (cm) | That is | Refresh rate (Hz) |
+|------------|---------|-------------------|
+| 6 000 | 60 m | 60 |
+| 20 000 | 200 m | 30 |
+| 60 000 | 600 m | 10 |
+| 150 000 | 1.5 km | 4 |
+| 400 000 | 4 km | 1 |
 
 The tiers are sorted by distance at construction; the last tier's distance is the relevance range
 (`range()`). `rateAt(distance, rangeScale)` returns the rate of the first tier whose
 `maxDistance × rangeScale` is at least `distance`, and 0 beyond the range. An empty tier list is
-replaced by a single tier `{1000.0, 30.0}`. `Observer::rangeScale` scales every tier distance for
+replaced by a single tier `{100'000.0, 30.0}` (1 km). `Observer::rangeScale` scales every tier distance for
 one observer (a scope, a vehicle, a spectator).
 
 ### Relevance layers
@@ -244,7 +259,7 @@ not charged to it.
 ```cpp
 ServerConfig config;
 config.tickRate = 60;
-config.interest.tiers = {{50.0, 60.0}, {150.0, 20.0}, {400.0, 5.0}, {1000.0, 1.0}};
+config.interest.tiers = {{5'000.0, 60.0}, {15'000.0, 20.0}, {40'000.0, 5.0}, {100'000.0, 1.0}}; // cm: 50 m .. 1 km
 config.interest.leaveHysteresis = 1.10;
 config.interestRefreshTicks = 4;
 config.bandwidth.maxBps = 96'000;          // per client

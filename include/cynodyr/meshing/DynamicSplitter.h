@@ -33,7 +33,7 @@ struct SplitConfig {
     std::size_t mergeEntityThreshold{600};  ///< Combined entities below which two halves are merged.
     TimeUs sustainUs{1'000'000};            ///< How long a condition must hold before acting on it.
     TimeUs cooldownUs{3'000'000};           ///< Minimum time between two changes of the directory.
-    double minZoneExtent{50.0};             ///< Never produce a zone thinner than this along the cut.
+    double minZoneExtent{5'000.0};         ///< Never produce a zone thinner than this (cm) along the cut.
 };
 
 struct NodeLoad {
@@ -72,7 +72,7 @@ public:
 
     /// The balanced cut of `positions` inside `bounds`: the axis of greatest spread and the median
     /// coordinate on it. @return false when no cut leaves both halves at least `minExtent` thick.
-    [[nodiscard]] static bool medianCut(const Aabb3d &bounds, std::vector<WorldPos> &positions, double minExtent,
+    [[nodiscard]] static bool medianCut(const cyskalyr::DAabb &bounds, std::vector<cyskalyr::DVec3> &positions, double minExtent,
                                         int &axis, double &coordinate);
 
     [[nodiscard]] const SplitConfig &config() const noexcept { return config_; }

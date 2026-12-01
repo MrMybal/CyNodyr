@@ -17,7 +17,7 @@ GhostManager::GhostManager(const GhostConfig &config) noexcept : config_(config)
     }
 }
 
-void GhostManager::update(NetEntityId entity, const WorldPos &position, NodeId authority, const ZoneDirectory &zones,
+void GhostManager::update(NetEntityId entity, const cyskalyr::DVec3 &position, NodeId authority, const ZoneDirectory &zones,
                           std::vector<GhostChange> &changes) {
     scratchNear_.clear();
     scratchKeep_.clear();

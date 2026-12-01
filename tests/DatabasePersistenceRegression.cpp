@@ -501,13 +501,13 @@ CY_TEST(LeaseKeeper_RenewalDoesNotRejectQueuedSaves) {
     const std::uint64_t firstToken = keeper.tokenOf(entity)->version;
 
     EntityData data;
-    data.state.position = {1.0, 0.0, 0.0};
+    data.state.position = {100.0, 0.0, 0.0};
     CHECK(keeper.save(entity, data).ok()); // queued under the first token
     keeper.renewAll(2'000'000);            // changes the token
-    data.state.position = {2.0, 0.0, 0.0};
+    data.state.position = {200.0, 0.0, 0.0};
     CHECK(keeper.save(entity, data).ok()); // arrives while the renewal is in flight
     REQUIRE(await(*db, [&] { return keeper.tokenOf(entity) != nullptr && keeper.tokenOf(entity)->version != firstToken; }));
-    data.state.position = {3.0, 0.0, 0.0};
+    data.state.position = {300.0, 0.0, 0.0};
     CHECK(keeper.save(entity, data).ok()); // under the renewed token
     bool flushed = false;
     db->flush([&](Status s) { flushed = s.ok(); });
@@ -516,7 +516,7 @@ CY_TEST(LeaseKeeper_RenewalDoesNotRejectQueuedSaves) {
     EntityData stored;
     REQUIRE(EntityLeaseKeeper::decodeEntity(
         backend->get("cynodyr.entities", EntityLeaseKeeper::keyOf(entity)).value().value, stored));
-    CHECK(stored.state.position.x == 3.0);
+    CHECK(stored.state.position.x == 300.0);
     CHECK(keeper.holds(entity) && keeper.tokenOf(entity)->expiresAtUs == 2'000'000 + LeaseConfig{}.durationUs);
 
     // A keeper destroyed with requests in flight leaves nothing dangling behind it.
@@ -784,8 +784,8 @@ CY_NET_TEST(Mesh_HandoffTransfersTheLeaseAndRollsBackOnDatabaseFailure) {
                 if (e == nullptr || !node->sim->isAuthoritative(entity)) {
                     return;
                 }
-                if (e->data.state.position.x < targetX) {
-                    node->sim->world().mutate(entity, [](EntityData &d) { d.state.position.x += 2.0; });
+                if (e->data.state.position.x < targetX) { // 2 m per tick
+                    node->sim->world().mutate(entity, [](EntityData &d) { d.state.position.x += 200.0; });
                 }
                 (void)node->keeper->save(entity, e->data); // write-behind, guarded by the lease
             });
@@ -794,17 +794,18 @@ CY_NET_TEST(Mesh_HandoffTransfersTheLeaseAndRollsBackOnDatabaseFailure) {
     };
 
     REQUIRE(cytest::pumpUntil(10'000, step, [&] { return layer.nodes().size() == 2; }));
-    REQUIRE(layer.addZone({{0, -500, 0}, {1000, 500, 1000}}, 1).ok());
-    REQUIRE(layer.addZone({{1000, -500, 0}, {2000, 500, 1000}}, 2).ok());
+    // Two zones of 1 km (centimetres, Z up) that share the face x = 1000 m.
+    REQUIRE(layer.addZone({{0, 0, -50'000}, {100'000, 100'000, 50'000}}, 1).ok());
+    REQUIRE(layer.addZone({{100'000, 0, -50'000}, {200'000, 100'000, 50'000}}, 2).ok());
     REQUIRE(cytest::pumpUntil(5000, step, [&] { return !n1.sim->zones().empty() && !n2.sim->zones().empty(); }));
 
     // A persistent entity on node 1, which takes its lease before simulating it.
     EntityData data;
     data.flags = EntityFlags::Persistent;
-    data.state.position = {900.0, 0.0, 500.0};
+    data.state.position = {90'000.0, 50'000.0, 0.0}; // 100 m from the border
     data.state.payload = bytes("inventory: 1 sword");
     entity = n1.sim->spawn(data).id;
-    targetX = 900.0;
+    targetX = 90'000.0;
     bool owned = false;
     n1.keeper->own(entity, monotonicNowUs(), [&](Status s) { owned = s.ok(); });
     REQUIRE(cytest::pumpUntil(5000, step, [&] { return owned; }));
@@ -814,7 +815,7 @@ CY_NET_TEST(Mesh_HandoffTransfersTheLeaseAndRollsBackOnDatabaseFailure) {
 
     // --- The database goes down while the entity crosses the border -----------------------------------
     database->setUnavailable(true);
-    targetX = 1010.0;
+    targetX = 101'000.0; // 10 m into node 2's zone
     REQUIRE(cytest::pumpUntil(10'000, step, [&] { return n1.aborted >= 2; }));
     // The durable step failed, so the handoff was rolled back, twice: node 1 still simulates the
     // entity and still holds its lease; node 2 never did.
@@ -838,10 +839,10 @@ CY_NET_TEST(Mesh_HandoffTransfersTheLeaseAndRollsBackOnDatabaseFailure) {
                 n1.sim->handoff().stats().lastLatencyMs);
 
     // The entity was saved at the instant of the handoff, by node 1, under its lease.
-    targetX = 1100.0;
+    targetX = 110'000.0;
     REQUIRE(cytest::pumpUntil(10'000, step, [&] {
         const NetEntity *e = n2.sim->world().find(entity);
-        return e != nullptr && e->data.state.position.x >= 1100.0;
+        return e != nullptr && e->data.state.position.x >= 110'000.0;
     }));
     bool flushed = false;
     n2.db->flush([&](Status s) { flushed = s.ok(); });
@@ -849,12 +850,12 @@ CY_NET_TEST(Mesh_HandoffTransfersTheLeaseAndRollsBackOnDatabaseFailure) {
     EntityData saved;
     REQUIRE(EntityLeaseKeeper::decodeEntity(
         database->get("cynodyr.entities", EntityLeaseKeeper::keyOf(entity)).value().value, saved));
-    CHECK(saved.state.position.x == 1100.0); // node 2's state, written under node 2's lease
+    CHECK(saved.state.position.x == 110'000.0); // node 2's state, written under node 2's lease
     CHECK(text(saved.state.payload) == "inventory: 1 sword");
 
     // --- Split-brain: node 1 lost the mesh and still tries to write the entity ----------------------------
     EntityData stale = saved;
-    stale.state.position.x = -1.0;
+    stale.state.position.x = -100.0;
     stale.state.payload = bytes("inventory: 99 swords");
     std::optional<Status> lateWrite;
     n1.keeper->lease().guardedPut(tokenOfNode1, "cynodyr.entities", EntityLeaseKeeper::keyOf(entity),
@@ -864,7 +865,7 @@ CY_NET_TEST(Mesh_HandoffTransfersTheLeaseAndRollsBackOnDatabaseFailure) {
     CHECK(n1.keeper->save(entity, stale).code() == ErrorCode::PermissionDenied); // and it knows it has no lease
     REQUIRE(EntityLeaseKeeper::decodeEntity(
         database->get("cynodyr.entities", EntityLeaseKeeper::keyOf(entity)).value().value, saved));
-    CHECK(saved.state.position.x == 1100.0 && text(saved.state.payload) == "inventory: 1 sword");
+    CHECK(saved.state.position.x == 110'000.0 && text(saved.state.payload) == "inventory: 1 sword");
 
     for (auto &node : nodes) {
         node->sim.reset();

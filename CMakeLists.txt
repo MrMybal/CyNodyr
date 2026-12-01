@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(CyNodyr VERSION 0.1.0 LANGUAGES CXX
+project(CyNodyr VERSION 0.2.0 LANGUAGES CXX
         DESCRIPTION "Game networking engine on CyTransport: client-server, P2P/host migration, server meshing, async database")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -28,6 +28,21 @@ if(NOT CyTransport_FOUND)
               "${CMAKE_CURRENT_SOURCE_DIR}/../../CyTransport/build/install")
 endif()
 find_package(Threads REQUIRED)
+
+# --- CySkalyr (maths, deterministic) and CySokl (found by CySkalyr's own package) ------------------
+# Same lookup as CyTransport. CySkalyr's package finds CySokl through find_dependency: the CySokl
+# prefix must be reachable too (CMAKE_PREFIX_PATH, CYSOKL_PREFIX or a sibling checkout).
+find_package(CySkalyr 0.7 CONFIG QUIET)
+if(NOT CySkalyr_FOUND)
+    find_package(CySokl 0.2 CONFIG REQUIRED
+        HINTS "$ENV{CYSOKL_PREFIX}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/../CySokl/build/install"
+              "${CMAKE_CURRENT_SOURCE_DIR}/../../CySokl/build/install")
+    find_package(CySkalyr 0.7 CONFIG REQUIRED
+        HINTS "$ENV{CYSKALYR_PREFIX}"
+              "${CMAKE_CURRENT_SOURCE_DIR}/../CySkalyr/build/install"
+              "${CMAKE_CURRENT_SOURCE_DIR}/../../CySkalyr/build/install")
+endif()
 
 # A CyTransport install usually ships one configuration (Release).
 if(NOT DEFINED CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO)
@@ -64,6 +79,7 @@ set(CYNODYR_CORE_SOURCES
     src/core/NetSerializer.cpp
     src/core/RateLimiter.cpp
     src/core/ClockSync.cpp
+    src/core/Version.cpp
     src/transport/BandwidthBudget.cpp
     src/transport/SessionBridge.cpp
     src/replication/NetEntity.cpp
@@ -103,7 +119,9 @@ target_include_directories(CyNodyrCore PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(CyNodyrCore PUBLIC cxx_std_20)
-target_link_libraries(CyNodyrCore PUBLIC CyTransport::CyTransport PRIVATE Threads::Threads)
+# CySkalyr is PUBLIC: its types are part of CyNodyr's API, and its -ffp-contract=off must reach every
+# translation unit that computes what another machine reproduces.
+target_link_libraries(CyNodyrCore PUBLIC CyTransport::CyTransport CySkalyr::CySkalyr PRIVATE Threads::Threads)
 cynodyr_set_warnings(CyNodyrCore)
 
 add_library(CyNodyr INTERFACE)

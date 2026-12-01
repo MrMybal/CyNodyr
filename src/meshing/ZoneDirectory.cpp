@@ -1,7 +1,6 @@
 #include <cynodyr/meshing/ZoneDirectory.h>
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 
 namespace cynodyr {
@@ -10,21 +9,14 @@ namespace {
 
 constexpr std::size_t kMaxZones = 4096;
 
-[[nodiscard]] bool validBox(const Aabb3d &b) noexcept {
-    return std::isfinite(b.min.x) && std::isfinite(b.min.y) && std::isfinite(b.min.z) && std::isfinite(b.max.x) &&
-           std::isfinite(b.max.y) && std::isfinite(b.max.z) && b.min.x < b.max.x && b.min.y < b.max.y &&
-           b.min.z < b.max.z;
+/// Finite and not flat on any axis: the zones tile space, so every zone has a volume.
+[[nodiscard]] bool validBox(const cyskalyr::DAabb &b) noexcept {
+    return cyskalyr::isFinite(b.lower) && cyskalyr::isFinite(b.upper) && b.lower.x < b.upper.x &&
+           b.lower.y < b.upper.y && b.lower.z < b.upper.z;
 }
 
-[[nodiscard]] double boxDistance(const Aabb3d &a, const Aabb3d &b) noexcept {
-    const double dx = std::max({a.min.x - b.max.x, 0.0, b.min.x - a.max.x});
-    const double dy = std::max({a.min.y - b.max.y, 0.0, b.min.y - a.max.y});
-    const double dz = std::max({a.min.z - b.max.z, 0.0, b.min.z - a.max.z});
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
-
-[[nodiscard]] double &component(Vec3d &v, int axis) noexcept { return axis == 0 ? v.x : (axis == 1 ? v.y : v.z); }
-[[nodiscard]] double component(const Vec3d &v, int axis) noexcept { return axis == 0 ? v.x : (axis == 1 ? v.y : v.z); }
+[[nodiscard]] double &component(cyskalyr::DVec3 &v, int axis) noexcept { return v[static_cast<std::size_t>(axis)]; }
+[[nodiscard]] double component(const cyskalyr::DVec3 &v, int axis) noexcept { return v[static_cast<std::size_t>(axis)]; }
 
 } // namespace
 
@@ -46,12 +38,12 @@ const Zone *ZoneDirectory::find(ZoneId id) const noexcept {
     return nullptr;
 }
 
-Result<ZoneId> ZoneDirectory::addZone(const Aabb3d &bounds, NodeId node, ZoneId parent) {
+Result<ZoneId> ZoneDirectory::addZone(const cyskalyr::DAabb &bounds, NodeId node, ZoneId parent) {
     if (!validBox(bounds) || node == kInvalidNode || zones_.size() >= kMaxZones) {
         return ErrorCode::InvalidArgument;
     }
     for (const Zone &zone : zones_) {
-        if (zone.bounds.intersects(bounds)) {
+        if (cyskalyr::overlapsInterior(zone.bounds, bounds)) {
             return ErrorCode::AlreadyExists;
         }
     }
@@ -83,16 +75,16 @@ bool ZoneDirectory::assign(ZoneId id, NodeId node) {
     return true;
 }
 
-const Zone *ZoneDirectory::zoneAt(const WorldPos &position) const noexcept {
+const Zone *ZoneDirectory::zoneAt(const cyskalyr::DVec3 &position) const noexcept {
     for (const Zone &zone : zones_) {
-        if (zone.bounds.contains(position)) {
+        if (cyskalyr::containsHalfOpen(zone.bounds, position)) {
             return &zone;
         }
     }
     return nullptr;
 }
 
-NodeId ZoneDirectory::nodeAt(const WorldPos &position) const noexcept {
+NodeId ZoneDirectory::nodeAt(const cyskalyr::DVec3 &position) const noexcept {
     const Zone *zone = zoneAt(position);
     return zone != nullptr ? zone->node : kInvalidNode;
 }
@@ -116,9 +108,9 @@ bool ZoneDirectory::ownsAny(NodeId node) const noexcept {
     return false;
 }
 
-void ZoneDirectory::nodesNear(const WorldPos &position, double margin, NodeId exclude, std::vector<NodeId> &out) const {
+void ZoneDirectory::nodesNear(const cyskalyr::DVec3 &position, double margin, NodeId exclude, std::vector<NodeId> &out) const {
     for (const Zone &zone : zones_) {
-        if (zone.node == exclude || zone.node == kInvalidNode || zone.bounds.distanceTo(position) > margin) {
+        if (zone.node == exclude || zone.node == kInvalidNode || cyskalyr::sqrt(cyskalyr::distanceSquared(zone.bounds, position)) > margin) {
             continue;
         }
         if (std::find(out.begin(), out.end(), zone.node) == out.end()) {
@@ -134,7 +126,7 @@ std::vector<ZoneId> ZoneDirectory::neighbors(ZoneId id, double margin) const {
         return out;
     }
     for (const Zone &zone : zones_) {
-        if (zone.id != id && boxDistance(self->bounds, zone.bounds) <= margin) {
+        if (zone.id != id && cyskalyr::sqrt(cyskalyr::distanceSquared(self->bounds, zone.bounds)) <= margin) {
             out.push_back(zone.id);
         }
     }
@@ -146,18 +138,18 @@ Result<ZoneId> ZoneDirectory::split(ZoneId id, int axis, double coordinate, Node
     if (zone == nullptr) {
         return ErrorCode::NotFound;
     }
-    if (axis < 0 || axis > 2 || newNode == kInvalidNode || !std::isfinite(coordinate) ||
-        coordinate <= component(zone->bounds.min, axis) || coordinate >= component(zone->bounds.max, axis) ||
+    if (axis < 0 || axis > 2 || newNode == kInvalidNode || !cyskalyr::isFinite(coordinate) ||
+        coordinate <= component(zone->bounds.lower, axis) || coordinate >= component(zone->bounds.upper, axis) ||
         zones_.size() >= kMaxZones) {
         return ErrorCode::InvalidArgument;
     }
     Zone upper;
     upper.id = nextId_++;
     upper.bounds = zone->bounds;
-    component(upper.bounds.min, axis) = coordinate;
+    component(upper.bounds.lower, axis) = coordinate;
     upper.node = newNode;
     upper.parent = id;
-    component(zone->bounds.max, axis) = coordinate; // `zone` stays valid: nothing was inserted yet
+    component(zone->bounds.upper, axis) = coordinate; // `zone` stays valid: nothing was inserted yet
     zones_.push_back(upper);
     ++version_;
     return upper.id;
@@ -173,13 +165,13 @@ Status ZoneDirectory::merge(ZoneId kept, ZoneId absorbed) {
     // touching on the third.
     int touching = -1;
     for (int axis = 0; axis < 3; ++axis) {
-        const bool sameExtent = component(a->bounds.min, axis) == component(b->bounds.min, axis) &&
-                                component(a->bounds.max, axis) == component(b->bounds.max, axis);
+        const bool sameExtent = component(a->bounds.lower, axis) == component(b->bounds.lower, axis) &&
+                                component(a->bounds.upper, axis) == component(b->bounds.upper, axis);
         if (sameExtent) {
             continue;
         }
-        const bool adjacent = component(a->bounds.max, axis) == component(b->bounds.min, axis) ||
-                              component(b->bounds.max, axis) == component(a->bounds.min, axis);
+        const bool adjacent = component(a->bounds.upper, axis) == component(b->bounds.lower, axis) ||
+                              component(b->bounds.upper, axis) == component(a->bounds.lower, axis);
         if (!adjacent || touching != -1) {
             return ErrorCode::InvalidArgument;
         }
@@ -188,8 +180,8 @@ Status ZoneDirectory::merge(ZoneId kept, ZoneId absorbed) {
     if (touching == -1) {
         return ErrorCode::InvalidArgument;
     }
-    component(a->bounds.min, touching) = std::min(component(a->bounds.min, touching), component(b->bounds.min, touching));
-    component(a->bounds.max, touching) = std::max(component(a->bounds.max, touching), component(b->bounds.max, touching));
+    component(a->bounds.lower, touching) = std::min(component(a->bounds.lower, touching), component(b->bounds.lower, touching));
+    component(a->bounds.upper, touching) = std::max(component(a->bounds.upper, touching), component(b->bounds.upper, touching));
     for (Zone &zone : zones_) {
         if (zone.parent == absorbed) {
             zone.parent = kept;
@@ -208,8 +200,8 @@ void ZoneDirectory::write(ByteWriter &out) const {
         out.u32(zone.id);
         out.u32(zone.node);
         out.u32(zone.parent);
-        out.vec3d(zone.bounds.min);
-        out.vec3d(zone.bounds.max);
+        out.vec3d(zone.bounds.lower);
+        out.vec3d(zone.bounds.upper);
     }
 }
 
@@ -224,8 +216,8 @@ bool ZoneDirectory::read(ByteReader &in) {
         zone.id = in.u32();
         zone.node = in.u32();
         zone.parent = in.u32();
-        zone.bounds.min = in.vec3d();
-        zone.bounds.max = in.vec3d();
+        zone.bounds.lower = in.vec3d();
+        zone.bounds.upper = in.vec3d();
         if (!in.ok() || zone.id == kInvalidZone || zone.id >= nextId || !validBox(zone.bounds)) {
             return false;
         }

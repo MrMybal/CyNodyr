@@ -59,7 +59,7 @@ InterpolatedTransform InterpolationBuffer::sample(double time) const {
     const TransformSample &a = *(after - 1);
     const double t = (time - a.time) / (b.time - a.time);
     out.position = lerp(a.position, b.position, t);
-    out.rotation = nlerp(a.rotation, b.rotation, static_cast<float>(t));
+    out.rotation = cyskalyr::nlerp(a.rotation, b.rotation, static_cast<float>(t));
     const float tf = static_cast<float>(t);
     out.velocity = {a.velocity.x + (b.velocity.x - a.velocity.x) * tf, a.velocity.y + (b.velocity.y - a.velocity.y) * tf,
                     a.velocity.z + (b.velocity.z - a.velocity.z) * tf};

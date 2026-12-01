@@ -14,15 +14,15 @@ namespace {
 
 /// The character controller both sides run: the client to predict, the server as the authority.
 struct Mover final : ISimulationAdapter {
-    Vec3d position{};
-    Vec3d velocity{};
+    cyskalyr::DVec3 position{};
+    cyskalyr::DVec3 velocity{};
     void applyInput(std::span<const std::uint8_t> input, double dt) override {
         const double stick = input.empty() ? 0.0 : static_cast<double>(static_cast<std::int8_t>(input[0]));
-        velocity.x = velocity.x * 0.9 + stick * 0.05;
+        velocity.x = velocity.x * 0.9 + stick * 5.0; // cm/s per stick step
         position += velocity * dt;
     }
     void saveState(std::vector<std::uint8_t> &out) const override {
-        const double values[4] = {position.x, position.y, velocity.x, velocity.y};
+        const double values[4] = {position.x, position.z, velocity.x, velocity.z}; // forward and up
         out.resize(sizeof values);
         std::memcpy(out.data(), values, sizeof values);
     }
@@ -31,8 +31,8 @@ struct Mover final : ISimulationAdapter {
         if (state.size() == sizeof values) {
             std::memcpy(values, state.data(), sizeof values);
         }
-        position = {values[0], values[1], 0.0};
-        velocity = {values[2], values[3], 0.0};
+        position = {values[0], 0.0, values[1]};
+        velocity = {values[2], 0.0, values[3]};
     }
     [[nodiscard]] std::vector<std::uint8_t> saved() const {
         std::vector<std::uint8_t> out;
@@ -106,8 +106,8 @@ int main(int argc, char **argv) {
         server->tick(now, [&](Tick) {
             if (avatar.valid() && knockbacks < 2 && inputTick == static_cast<Tick>(90 + 90 * knockbacks)) {
                 ++knockbacks;
-                authority.velocity.x -= 6.0; // something the client could not predict
-                authority.position.y += 1.0;
+                authority.velocity.x -= 600.0; // 6 m/s: something the client could not predict
+                authority.position.z += 100.0;  // 1 m up
                 server->world().mutate(avatar, [&](EntityData &d) { d.state.payload = authority.saved(); });
                 std::printf("server: knock-back #%d\n", knockbacks);
             }
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
     const PredictionStats stats = prediction ? prediction->stats() : PredictionStats{};
     std::printf("\n%u inputs, %llu corrections for %d knock-backs; ping %.0f ms\n", inputTick,
                 static_cast<unsigned long long>(stats.corrections), knockbacks, client->core().clock().rttMs());
-    std::printf("server x = %.6f   client x = %.6f   %s\n", authority.position.x, predicted.position.x,
+    std::printf("server x = %.6f cm   client x = %.6f cm   %s\n", authority.position.x, predicted.position.x,
                 authority.saved() == predicted.saved() ? "identical" : "DIFFERENT");
     const bool ok = authority.saved() == predicted.saved() && stats.corrections == 2;
     client.reset();

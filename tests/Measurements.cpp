@@ -11,11 +11,12 @@
 
 #include <cynodyr/CyNodyr.h>
 
+#include <cyskalyr/random/Distributions.h>
+#include <cysokl/types/Random.h>
+
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <numeric>
-#include <random>
 
 using namespace cynodyr;
 
@@ -31,27 +32,27 @@ std::vector<std::uint8_t> blob(std::size_t size, std::uint8_t fill) { return std
 CY_TEST(interest_graph_500_clients_50k_entities) {
     constexpr int kEntities = 50'000;
     constexpr int kClients = 500;
-    std::mt19937_64 rng(42);
-    // A 20 km x 20 km world, 10^7 m from the origin: Large World Coordinates all the way.
-    const WorldPos origin{1.0e7, 0.0, 1.0e7};
-    std::uniform_real_distribution<double> along(0.0, 20'000.0);
-    std::uniform_real_distribution<double> height(0.0, 200.0);
-    std::uniform_real_distribution<double> drift(-3.0, 3.0);
+    cysokl::Pcg32 rng{42};
+    // A 20 km x 20 km world (in centimetres), 10^7 m from the origin: Large World Coordinates all the way.
+    const cyskalyr::DVec3 origin{1.0e9, 1.0e9, 0.0};
+    const auto along = [&] { return cyskalyr::uniform<double>(rng, 0.0, 2'000'000.0); }; // 20 km
+    const auto height = [&] { return cyskalyr::uniform<double>(rng, 0.0, 20'000.0); };   // 200 m
+    const auto drift = [&] { return cyskalyr::uniform<double>(rng, -300.0, 300.0); };    // 3 m per tick
 
     EntityWorld world(1);
     std::vector<NetEntityId> ids;
     ids.reserve(kEntities);
     for (int i = 0; i < kEntities; ++i) {
         EntityData data;
-        data.state.position = origin + Vec3d{along(rng), height(rng), along(rng)};
+        data.state.position = origin + cyskalyr::DVec3{along(), along(), height()};
         ids.push_back(world.spawn(data).id);
     }
     std::vector<Observer> observers(kClients);
     for (Observer &observer : observers) {
-        observer.position = origin + Vec3d{along(rng), 2.0, along(rng)};
+        observer.position = origin + cyskalyr::DVec3{along(), along(), 200.0};
     }
 
-    InterestGraph graph; // default tiers: 60 Hz within 60 m down to 1 Hz at 4 km
+    InterestGraph graph; // default tiers: 60 Hz within 6'000 cm (60 m) down to 1 Hz at 400'000 cm (4 km)
     std::int64_t start = cytest::nowUs();
     graph.syncFrom(world);
     const double buildMs = msSince(start);
@@ -63,8 +64,8 @@ CY_TEST(interest_graph_500_clients_50k_entities) {
     for (int tick = 0; tick < 30; ++tick) {
         for (int i = 0; i < kEntities; i += 4) { // a quarter of the world moves every tick
             world.mutate(ids[static_cast<std::size_t>(i)], [&](EntityData &d) {
-                d.state.position.x += drift(rng);
-                d.state.position.z += drift(rng);
+                d.state.position.x += drift();
+                d.state.position.y += drift();
             });
         }
         start = cytest::nowUs();
@@ -98,11 +99,11 @@ CY_TEST(snapshot_delta_encoding) {
     for (int i = 0; i < 2000; ++i) {
         EntityData data;
         data.typeId = 7;
-        data.state.position = {1.0e7 + i * 0.5, 10.0, 1.0e7 - i * 0.25};
+        data.state.position = {1.0e9 + i * 50.0, 1.0e9 - i * 25.0, 1'000.0};
         data.state.payload = blob(32, 0x11);
         const NetEntityId id = world.spawn(data).id;
         ids.push_back(id);
-        relevant.push_back({id, 10.0, 60.0});
+        relevant.push_back({id, 1'000.0, 60.0}); // 10 m away, 60 Hz
     }
     SnapshotSender sender;
     SnapshotReceiver receiver;
@@ -141,8 +142,8 @@ CY_TEST(snapshot_delta_encoding) {
     packets = 0;
     for (const NetEntityId id : ids) {
         world.mutate(id, [](EntityData &d) {
-            d.state.position.x += 0.37;
-            d.state.velocity.x = 2.0f;
+            d.state.position.x += 37.0;
+            d.state.velocity.x = 200.0f;
             d.state.payload[3] ^= 0x55;
         });
     }
@@ -153,7 +154,7 @@ CY_TEST(snapshot_delta_encoding) {
                 fullBytes, fullPackets, static_cast<double>(fullBytes) / 2000.0, fullMs);
     std::printf("    2000 entities, delta:      %zu bytes in %zu packets (%.1f B/entity), %.2f ms encode+decode+ack\n",
                 bytes, packets, static_cast<double>(bytes) / 2000.0, deltaMs);
-    std::printf("    (position kept bit-exact at 10^7 m; a raw double3 alone is 24 bytes)\n");
+    std::printf("    (position kept bit-exact at 10^9 cm = 10^7 m; a raw double3 alone is 24 bytes)\n");
 }
 
 /// Latency of an authority handoff across two SimNodes, without and with the durable step.
@@ -203,8 +204,8 @@ CY_TEST(handoff_latency) {
             }
         };
         (void)cytest::pumpUntil(10'000, step, [&] { return layer->nodes().size() == 2; }, 2000);
-        (void)layer->addZone({{0, -500, 0}, {1000, 500, 1000}}, 1);
-        (void)layer->addZone({{1000, -500, 0}, {2000, 500, 1000}}, 2);
+        (void)layer->addZone({{0.0, 0.0, -50'000.0}, {100'000.0, 100'000.0, 50'000.0}}, 1); // two 1 km zones side by side
+        (void)layer->addZone({{100'000.0, 0.0, -50'000.0}, {200'000.0, 100'000.0, 50'000.0}}, 2);
         (void)cytest::pumpUntil(5000, step, [&] { return !nodes[0]->sim->zones().empty(); }, 2000);
 
         constexpr int kEntities = 200;
@@ -212,7 +213,7 @@ CY_TEST(handoff_latency) {
         int owned = 0;
         for (int i = 0; i < kEntities; ++i) {
             EntityData data;
-            data.state.position = {500.0, 0.0, 2.0 + i * 4.0};
+            data.state.position = {50'000.0, 200.0 + i * 400.0, 0.0};
             data.state.payload = blob(48, 0x22);
             ids.push_back(nodes[0]->sim->spawn(data).id);
             if (withDatabase) {
@@ -222,7 +223,7 @@ CY_TEST(handoff_latency) {
         (void)cytest::pumpUntil(10'000, step, [&] { return !withDatabase || owned == kEntities; }, 2000);
         // All of them step across the border at once.
         for (const NetEntityId id : ids) {
-            nodes[0]->sim->world().mutate(id, [](EntityData &d) { d.state.position.x = 1050.0; });
+            nodes[0]->sim->world().mutate(id, [](EntityData &d) { d.state.position.x = 105'000.0; });
         }
         const std::int64_t start = cytest::nowUs();
         (void)cytest::pumpUntil(

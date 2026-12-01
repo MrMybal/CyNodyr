@@ -66,7 +66,7 @@ public:
         const auto b = id.bytes();
         buffer_.insert(buffer_.end(), b.begin(), b.end());
     }
-    void vec3d(const Vec3d &v) {
+    void vec3d(const cyskalyr::DVec3 &v) {
         f64(v.x);
         f64(v.y);
         f64(v.z);
@@ -185,8 +185,8 @@ public:
         }
         return PeerId::fromBytes(b).value_or(PeerId{});
     }
-    Vec3d vec3d() noexcept {
-        Vec3d v;
+    cyskalyr::DVec3 vec3d() noexcept {
+        cyskalyr::DVec3 v;
         v.x = f64();
         v.y = f64();
         v.z = f64();

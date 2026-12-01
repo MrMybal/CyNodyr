@@ -5,8 +5,10 @@ static or dynamic server meshing, with real-time netcode and an asynchronous ser
 C++20, MIT, static libraries.
 
 CyNodyr opens no socket. It is written against the **CyTransport** contract and runs unchanged on
-`CyTransport::Udp`, `CyTransport::Tls` and `CyTransport::Loopback`. CyTransport is its only
-dependency; nothing is downloaded at configure time.
+`CyTransport::Udp`, `CyTransport::Tls` and `CyTransport::Loopback`. Its maths are
+**CySkalyr**'s (deterministic: the same bits on every machine), in the Cyngine convention: +X
+forward, +Y right, +Z up, 1 unit = 1 cm. CyTransport and CySkalyr (with CySokl) are its only
+dependencies; nothing is downloaded at configure time.
 
 *Lire en français : [README.fr.md](README.fr.md).*
 
@@ -15,7 +17,7 @@ dependency; nothing is downloaded at configure time.
 | | |
 | --- | --- |
 | **Three topologies, one architecture** | Authoritative **client–server**; **P2P / listen-server** with per-entity authority and host migration; **server meshing** where a `ReplicationLayer` decouples clients from the `SimNode`s that simulate the world. All three reuse the same `ServerCore` / `ClientCore`. |
-| **Replication** | Spatial interest management in Large World Coordinates (`double3`, `SectorCoord`), update rates from 60 Hz near to 1 Hz far, delta snapshots over unreliable datagrams with per-entity acknowledged baselines, bandwidth budgets driven by `cytransport::LinkMetrics`. |
+| **Replication** | Spatial interest management in Large World Coordinates (`cyskalyr::DVec3` in centimetres, `cyskalyr::SectorCoord`), update rates from 60 Hz near to 1 Hz far, delta snapshots over unreliable datagrams with per-entity acknowledged baselines, bandwidth budgets driven by `cytransport::LinkMetrics`. |
 | **RPCs** | `ServerRpc`, `ClientRpc`, `MulticastRpc` (filtered by interest) and `CrossNodeRpc`, with per-peer rate limiting, bounds and ownership checks. |
 | **Real-time netcode** | `ClockSync`, `PredictionBuffer` (redundant inputs, reconciliation, rollback through `ISimulationAdapter`), `InterpolationBuffer`, `RewindHistory` (lag compensation by server rewind). |
 | **Server meshing** | `ZoneDirectory`, ghost entities at zone borders, two-phase `AuthorityHandoff` that never disconnects a client, `DynamicSplitter` that splits and merges zones under load. |
@@ -23,8 +25,11 @@ dependency; nothing is downloaded at configure time.
 
 ## Build
 
-Requirements: CMake 3.24+, a C++20 compiler (MSVC 19.3x, GCC 11+, Clang 14+), and an installed
-CyTransport (`find_package(CyTransport CONFIG)`).
+Requirements: CMake 3.24+, a C++20 compiler (MSVC 19.3x, GCC 11+, Clang 14+), and installed
+CyTransport, CySkalyr 0.7+ and CySokl 0.2 (`find_package(... CONFIG)`). The scripts find them
+through `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, the matching
+`*_PREFIX` environment variables, or sibling checkouts (`../<Name>/build/install`). Never build
+with `-ffast-math`, `/fp:fast` or `-march=native`: CyNodyr's results must match across machines.
 
 ```sh
 python scripts/build.py --test                # configure, build, run every regression test
@@ -35,7 +40,7 @@ python scripts/validate.py --repeat 3         # the full release validation
 or by hand:
 
 ```sh
-cmake -S . -B build/dev -DCMAKE_PREFIX_PATH=<cytransport install> \
+cmake -S . -B build/dev -DCMAKE_PREFIX_PATH="<cytransport install>;<cyskalyr install>;<cysokl install>" \
       -DCYNODYR_BUILD_TESTS=ON -DCYNODYR_BUILD_EXAMPLES=ON -DCYNODYR_WARNINGS_AS_ERRORS=ON
 cmake --build build/dev --config Release
 ctest --test-dir build/dev -C Release --output-on-failure
@@ -52,8 +57,9 @@ cmake --install build/dev --config Release --prefix build/install
 | `CYNODYR_ENABLE_CYKIVE` | `OFF` | `CyNodyr::CyKiveCodec` — `INetSerializer` on CyKive (bridge not shipped yet). |
 | `CYNODYR_ENABLE_DB_SQL` | `OFF` | `CyNodyr::DbSql` — `IDatabaseBackend` on SQLite/PostgreSQL/Redis (bridge not shipped yet). |
 
-A CyTransport install usually ships the Release configuration only: build CyNodyr in `Release`,
-`RelWithDebInfo` or `MinSizeRel`. With MSVC a `Debug` build needs a Debug CyTransport install.
+The CyTransport and CySkalyr installs usually ship the Release configuration only: build CyNodyr in
+`Release`, `RelWithDebInfo` or `MinSizeRel`. With MSVC a `Debug` build needs Debug installs of
+all three (CySkalyr and CySokl built from their last commit into a `build/deps/` of your own).
 
 ## Use
 

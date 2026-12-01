@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     layer->callbacks.onZonesChanged = [&](const SplitDecision &decision) {
         if (decision.kind == SplitDecision::Kind::Split) {
             std::printf("layer: zone %u split at %c = %.0f m, upper half given to node %u\n", decision.zone,
-                        "xyz"[decision.axis], decision.coordinate, decision.targetNode);
+                        "xyz"[decision.axis], decision.coordinate / 100.0, decision.targetNode); // cm -> m
         } else {
             std::printf("layer: zone %u merged back, node %u is idle again\n", decision.zone, decision.targetNode);
         }
@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     client->core().callbacks.onDisconnected = [&](ErrorCode) { disconnected = true; };
     client->core().callbacks.onDespawn = [&](NetEntityId) { ++despawns; };
     layer->callbacks.onClientJoined = [&](const PeerId &peer, NodeId) {
-        layer->clients().setView(peer, {1000.0, 0.0, 500.0}); // a spectator above the border
+        layer->clients().setView(peer, {100'000.0, 50'000.0, 0.0}); // a spectator above the border (x = 1 km)
     };
 
     const auto step = [&](TimeUs now) {
@@ -69,8 +69,9 @@ int main(int argc, char **argv) {
     };
 
     example::runUntil(10'000, step, [&] { return layer->nodes().size() == 3; });
-    (void)layer->addZone({{0, -500, 0}, {1000, 500, 1000}}, 1);
-    (void)layer->addZone({{1000, -500, 0}, {2000, 500, 1000}}, 2);
+    // Two 1 km x 1 km zones, 1 km tall (cm, +Z up), side by side along X.
+    (void)layer->addZone({{0, 0, -50'000}, {100'000, 100'000, 50'000}}, 1);
+    (void)layer->addZone({{100'000, 0, -50'000}, {200'000, 100'000, 50'000}}, 2);
     (void)client->connect(layerClients.id, layerClients.address());
     example::runUntil(10'000, step, [&] { return client->core().joined(); });
     report("two zones, two nodes:");
@@ -79,7 +80,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 240; ++i) {
         EntityData npc;
         npc.typeId = typeId("Npc");
-        npc.state.position = {20.0 + 4.0 * i, 0.0, 100.0 + 3.0 * i};
+        npc.state.position = {2'000.0 + 400.0 * i, 10'000.0 + 300.0 * i, 0.0};
         crowd.push_back(nodes[0].sim->spawn(npc).id);
     }
     std::printf("\n240 entities arrive in the zone of node 1\n");

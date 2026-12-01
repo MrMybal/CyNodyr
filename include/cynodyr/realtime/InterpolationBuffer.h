@@ -7,7 +7,7 @@
 /// snapshot is late.
 ///
 /// Positions stay double3 from the wire to the sample: interpolation is exact to the micrometre at
-/// 10^7 m. Times are in any monotonic unit; CyNodyr uses server ticks.
+/// 10^4 km. Times are in any monotonic unit; CyNodyr uses server ticks.
 
 #include <cynodyr/core/Types.h>
 
@@ -24,18 +24,18 @@ struct InterpolationConfig {
 
 struct TransformSample {
     double time{0.0};
-    WorldPos position{};
-    Quat rotation{};
-    Vec3f velocity{};
+    cyskalyr::DVec3 position{};
+    cyskalyr::Quat rotation{};
+    cyskalyr::Vec3 velocity{};
 };
 
 struct InterpolatedTransform {
     bool valid{false};        ///< False when the buffer is empty.
     bool extrapolated{false}; ///< True when `time` was past the newest sample.
     bool clamped{false};      ///< True when the extrapolation limit, or the oldest sample, was hit.
-    WorldPos position{};
-    Quat rotation{};
-    Vec3f velocity{};
+    cyskalyr::DVec3 position{};
+    cyskalyr::Quat rotation{};
+    cyskalyr::Vec3 velocity{};
 };
 
 class InterpolationBuffer {

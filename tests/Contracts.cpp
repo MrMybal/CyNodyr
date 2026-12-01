@@ -11,14 +11,22 @@
 #include <cynodyr/core/Status.h>
 #include <cynodyr/core/Types.h>
 #include <cynodyr/core/Version.h>
+#include <cynodyr/replication/NetEntity.h>
 #include <cynodyr/transport/BandwidthBudget.h>
 #include <cynodyr/transport/ChannelMap.h>
 #include <cynodyr/transport/SessionBridge.h>
 
-#include <cmath>
-#include <random>
+#include <cyskalyr/core/Approx.h>
+#include <cyskalyr/core/Scalar.h>
+#include <cyskalyr/core/Version.h>
+
+#include <cysokl/types/Random.h>
+
+#include <cstdint>
+#include <cstdlib>
 #include <set>
 #include <string>
+#include <vector>
 
 using namespace cynodyr;
 using cytest::Transport;
@@ -26,6 +34,16 @@ using cytest::Transport;
 // ---------------------------------------------------------------------------------------------------
 // Pure contracts
 // ---------------------------------------------------------------------------------------------------
+
+CY_TEST(CySkalyr_LinkedAsBuiltAndStrictFloatingPoint) {
+    // Headers and library of one CySkalyr, built against the CySokl this process links (one copy).
+    CHECK(cyskalyr::linkedVersion() == cyskalyr::kCySkalyrVersion);
+    CHECK(cyskalyr::builtAgainstCySoklVersion() == cysokl::linkedVersion());
+    // No contraction and no fast-math: in CySkalyr, in CyNodyr's sources and in this test.
+    CHECK(cyskalyr::libraryFloatEnvironmentIsStrict());
+    CHECK(libraryFloatEnvironmentIsStrict());
+    CHECK(cyskalyr::floatEnvironmentIsStrict());
+}
 
 CY_TEST(Hash_Xxh64MatchesReferenceVectors) {
     CHECK(xxh64(std::string_view("")) == 0xEF46DB3751D8E999ULL);
@@ -86,7 +104,7 @@ CY_TEST(Serializer_RoundTripAndBounds) {
     CHECK(reader.str(64) == "cynodyr");
     const auto read = reader.bytes(16);
     CHECK(read.size() == 5 && read[4] == 5);
-    CHECK((reader.vec3d() == Vec3d{1.0e7, -2.5, 3.25}));
+    CHECK((reader.vec3d() == cyskalyr::DVec3{1.0e7, -2.5, 3.25}));
     CHECK(reader.ok() && reader.atEnd());
 
     // Reading past the end fails without touching memory, and the failure is sticky.
@@ -116,18 +134,25 @@ CY_TEST(Serializer_RoundTripAndBounds) {
     CHECK(!r2.ok());
 }
 
+// The entity state is laid out rotation (16 bytes, aligned on 16) first, then position (24) and
+// velocity (12): no padding between them; 52 bytes, so the payload vector starts at 56 (its own
+// 8-byte alignment) and the whole struct is rounded up to the quaternion's 16.
+static_assert(alignof(EntityState) == 16);
+static_assert(sizeof(EntityState) == (56 + sizeof(std::vector<std::uint8_t>) + 15) / 16 * 16);
+
 CY_TEST(Serializer_XorDeltaRoundTripAndRejectsMalformed) {
     const INetSerializer &codec = defaultNetSerializer();
-    std::mt19937_64 rng(1234);
+    cysokl::Pcg32 rng{1234};
     for (int round = 0; round < 300; ++round) {
-        std::vector<std::uint8_t> baseline(rng() % 96);
-        std::vector<std::uint8_t> current(rng() % 96);
+        std::vector<std::uint8_t> baseline(rng.nextBounded(96));
+        std::vector<std::uint8_t> current(rng.nextBounded(96));
         for (auto &b : baseline) {
-            b = static_cast<std::uint8_t>(rng());
+            b = static_cast<std::uint8_t>(rng.nextU32());
         }
         for (std::size_t i = 0; i < current.size(); ++i) {
             // Mostly identical to the baseline, as real entity payloads are.
-            current[i] = (i < baseline.size() && rng() % 4 != 0) ? baseline[i] : static_cast<std::uint8_t>(rng());
+            const bool keep = i < baseline.size() && rng.nextBounded(4) != 0;
+            current[i] = keep ? baseline[i] : static_cast<std::uint8_t>(rng.nextU32());
         }
         ByteWriter writer;
         codec.encodeDelta(1, baseline, current, writer);
@@ -170,27 +195,31 @@ CY_TEST(Types_EntityIdsAndLargeWorldCoordinates) {
     }
     CHECK(unique.size() == 4000);
 
-    // One millimetre is still resolved ten thousand kilometres from the origin.
-    const WorldPos far{1.0e7, -1.0e7, 1.0e7};
-    const WorldPos moved = far + Vec3d{0.001, 0.001, 0.001};
+    // Centimetres (CySkalyr's unit): one millimetre is still resolved ten thousand kilometres away.
+    const cyskalyr::DVec3 far{1.0e9, -1.0e9, 1.0e9};
+    const cyskalyr::DVec3 moved = far + cyskalyr::DVec3{0.1, 0.1, 0.1};
     CHECK(moved != far);
-    CHECK(std::abs(distance(moved, far) - std::sqrt(3.0) * 0.001) < 1e-8);
+    CHECK(cyskalyr::abs(cyskalyr::distance(moved, far) - cyskalyr::sqrt(3.0) * 0.1) < 1e-6);
 
-    const SectorCoord sector = sectorOf(moved);
-    CHECK(sector.x == 9765 && sector.y == -9766 && sector.z == 9765);
-    const Vec3f local = localInSector(moved);
-    CHECK(local.x >= 0.0f && local.x < static_cast<float>(kDefaultSectorSize));
-    CHECK(distance(worldFromSector(sector, local), moved) < 1e-3);
-    CHECK(sectorOf({-0.5, 0.0, 0.0}).x == -1);
+    // Sectors of 2^16 cm (655.36 m), the lower faces included.
+    const cyskalyr::SectorCoord sector = cyskalyr::sectorOf(moved);
+    CHECK(sector.x == 15258 && sector.y == -15259 && sector.z == 15258);
+    const cyskalyr::Vec3 local = cyskalyr::localInSector(moved, sector);
+    CHECK(local.x >= 0.0f && local.x < static_cast<float>(cyskalyr::kDefaultSectorSize));
+    CHECK(cyskalyr::distance(cyskalyr::worldFromSector(sector, local), moved) < 0.1);
+    CHECK(cyskalyr::sectorOf(cyskalyr::DVec3{-0.5, 0.0, 0.0}).x == -1);
 
-    const Aabb3d zoneA{{0, 0, 0}, {1000, 1000, 1000}};
-    const Aabb3d zoneB{{1000, 0, 0}, {2000, 1000, 1000}};
-    const WorldPos border{1000, 500, 500};
-    CHECK(!zoneA.contains(border) && zoneB.contains(border)); // a shared face belongs to one zone only
-    CHECK(zoneA.distanceTo({1200, 500, 500}) == 200.0);
-    CHECK(zoneA.distanceTo({500, 500, 500}) == 0.0);
-    CHECK(zoneA.depthInside({900, 500, 500}) == 100.0);
-    CHECK(!zoneA.intersects(zoneB) && zoneA.expanded(1.0).intersects(zoneB));
+    // Zones of 1000 m that share a face.
+    const cyskalyr::DAabb zoneA{{0, 0, 0}, {100'000, 100'000, 100'000}};
+    const cyskalyr::DAabb zoneB{{100'000, 0, 0}, {200'000, 100'000, 100'000}};
+    const cyskalyr::DVec3 border{100'000, 50'000, 50'000};
+    // A point of the shared face belongs to one zone only.
+    CHECK(!cyskalyr::containsHalfOpen(zoneA, border) && cyskalyr::containsHalfOpen(zoneB, border));
+    CHECK(cyskalyr::sqrt(cyskalyr::distanceSquared(zoneA, cyskalyr::DVec3{120'000, 50'000, 50'000})) == 20'000.0);
+    CHECK(cyskalyr::distanceSquared(zoneA, cyskalyr::DVec3{50'000, 50'000, 50'000}) == 0.0);
+    CHECK(cyskalyr::depthInside(zoneA, cyskalyr::DVec3{90'000, 50'000, 50'000}) == 10'000.0);
+    CHECK(!cyskalyr::overlapsInterior(zoneA, zoneB));
+    CHECK(cyskalyr::overlapsInterior(cyskalyr::inflated(zoneA, 100.0), zoneB));
 }
 
 CY_TEST(RateLimiter_BurstThenSustainedRate) {
@@ -279,12 +308,12 @@ CY_TEST(BandwidthBudget_FollowsLinkMetrics) {
 
 CY_TEST(ClockSync_ConvergesOnSyntheticJitter) {
     ClockSync clock;
-    std::mt19937_64 rng(99);
-    std::uniform_int_distribution<TimeUs> jitter(0, 40'000);
+    cysokl::Pcg32 rng{99};
+    const auto jitter = [&rng] { return static_cast<TimeUs>(rng.nextBounded64(40'001)); }; // [0, 40 ms]
     const TimeUs trueOffset = 123'456'789;
     for (int i = 0; i < 60; ++i) {
-        const TimeUs up = 40'000 + jitter(rng);
-        const TimeUs down = 40'000 + jitter(rng);
+        const TimeUs up = 40'000 + jitter();
+        const TimeUs down = 40'000 + jitter();
         // offset measured = true + (up - down) / 2: the asymmetry of this exchange.
         clock.addSample(up + down, trueOffset + (up - down) / 2);
     }
@@ -368,14 +397,14 @@ CY_NET_TEST(Bridge_ConnectDatagramsAndFramedStreams) {
 
     // Reliable framed messages: every stream kind, sizes from empty to larger than the transport's
     // stream window (which exercises the BufferFull backlog), order preserved per stream.
-    std::mt19937_64 rng(7);
+    cysokl::Pcg32 rng{7};
     std::vector<std::vector<std::uint8_t>> sent[kStreamKindCount];
     const std::size_t sizes[] = {0, 1, 3, 100, 1500, 70'000, 150'000, 17};
     for (std::size_t kind = 0; kind < kStreamKindCount; ++kind) {
         for (int i = 0; i < 16; ++i) {
             std::vector<std::uint8_t> message(sizes[static_cast<std::size_t>(i) % std::size(sizes)]);
             for (auto &b : message) {
-                b = static_cast<std::uint8_t>(rng());
+                b = static_cast<std::uint8_t>(rng.nextU32());
             }
             CHECK(pair.client->sendMessage(pair.serverEnd.id, static_cast<StreamKind>(kind), message).ok());
             sent[kind].push_back(std::move(message));
@@ -564,7 +593,7 @@ CY_NET_TEST(ClockSync_ConvergesOverTransport_120msPingWithJitter) {
     std::printf("    offset error %+.2f ms, rtt %.1f ms (min %.1f), jitter %.1f ms, %zu samples\n", errorMs,
                 clock.rttMs(), clock.minRttMs(), clock.jitterMs(), clock.sampleCount());
     CHECK(clock.converged());
-    CHECK_MSG(std::abs(errorMs) < 15.0, std::to_string(errorMs));
+    CHECK_MSG(cyskalyr::abs(errorMs) < 15.0, std::to_string(errorMs));
     CHECK(clock.rttMs() > 80.0 && clock.rttMs() < 220.0);
     CHECK(clock.minRttMs() >= 75.0);
     const TimeUs local = monotonicNowUs();

@@ -42,7 +42,7 @@ struct SimNodeConfig {
     HandoffConfig handoff{};
     /// An entity is handed over once it is this deep inside the other node's zone, so that one
     /// walking along a border does not bounce between two nodes.
-    double handoffHysteresis{2.0};
+    double handoffHysteresis{200.0}; ///< Centimetres (2 m).
     std::size_t maxHandoffsPerTick{32}; ///< Migrations are spread out (a split moves half a zone).
     TimeUs handoffRetryUs{1'000'000};   ///< Wait before retrying a handoff that was refused or timed out.
     TimeUs loadReportIntervalUs{250'000};

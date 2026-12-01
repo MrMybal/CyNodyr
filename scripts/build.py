@@ -6,8 +6,9 @@
     python scripts/build.py --test Contracts
     python scripts/build.py --install       # ... then install into build/install
 
-CyTransport is never downloaded: it is found through --cytransport-prefix, the CYTRANSPORT_PREFIX
-environment variable, or a sibling checkout (../CyTransport or ../../CyTransport, build/install).
+The dependencies are never downloaded: each installed package is found through its --<name>-prefix
+option, its <NAME>_PREFIX environment variable, or a sibling checkout (../<Name> or ../../<Name>,
+build/install). CyTransport, CySkalyr and CySokl (which CySkalyr's package finds itself).
 """
 
 from __future__ import annotations
@@ -37,13 +38,40 @@ def find_cmake() -> str:
     sys.exit("cmake not found: install CMake 3.24+ or Visual Studio's CMake component")
 
 
-def find_cytransport(explicit: str | None) -> Path | None:
-    candidates = [explicit, os.environ.get("CYTRANSPORT_PREFIX"),
-                  ROOT.parent / "CyTransport/build/install", ROOT.parent.parent / "CyTransport/build/install"]
+DEPENDENCIES = ("CyTransport", "CySkalyr", "CySokl")
+
+
+def find_package_prefix(name: str, explicit: str | None) -> Path | None:
+    candidates = [explicit, os.environ.get(f"{name.upper()}_PREFIX"),
+                  ROOT.parent / f"{name}/build/install", ROOT.parent.parent / f"{name}/build/install"]
     for candidate in candidates:
-        if candidate and (Path(candidate) / "lib/cmake/CyTransport/CyTransportConfig.cmake").exists():
+        if candidate and (Path(candidate) / f"lib/cmake/{name}/{name}Config.cmake").exists():
             return Path(candidate).resolve()
     return None
+
+
+def find_cytransport(explicit: str | None) -> Path | None:
+    return find_package_prefix("CyTransport", explicit)
+
+
+def add_prefix_options(parser: argparse.ArgumentParser) -> None:
+    for name in DEPENDENCIES:
+        parser.add_argument(f"--{name.lower()}-prefix", default=None)
+
+
+def find_dependency_prefixes(args: argparse.Namespace) -> list[Path]:
+    """The install prefix of every dependency, in DEPENDENCIES order; exits if one is missing."""
+    prefixes = []
+    for name in DEPENDENCIES:
+        prefix = find_package_prefix(name, getattr(args, f"{name.lower()}_prefix"))
+        if prefix is None:
+            sys.exit(f"{name} install not found: pass --{name.lower()}-prefix or set {name.upper()}_PREFIX")
+        prefixes.append(prefix)
+    return prefixes
+
+
+def prefix_path(prefixes: list[Path]) -> str:
+    return ";".join(prefix.as_posix() for prefix in prefixes)
 
 
 def run(command: list[str]) -> None:
@@ -57,7 +85,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build-dir", default="build/dev")
     parser.add_argument("--config", default="Release", help="Release (default), RelWithDebInfo or MinSizeRel")
-    parser.add_argument("--cytransport-prefix", default=None)
+    add_prefix_options(parser)
     parser.add_argument("--generator", default=None, help="CMake generator (default: CMake's own choice)")
     parser.add_argument("--libs-only", action="store_true", help="skip tests, examples and measurements")
     parser.add_argument("--no-werror", action="store_true")
@@ -69,13 +97,11 @@ def main() -> None:
     args = parser.parse_args()
 
     cmake = find_cmake()
-    prefix = find_cytransport(args.cytransport_prefix)
-    if prefix is None:
-        sys.exit("CyTransport install not found: pass --cytransport-prefix or set CYTRANSPORT_PREFIX")
+    prefixes = find_dependency_prefixes(args)
 
     extras = "OFF" if args.libs_only else "ON"
     configure = [cmake, "-S", str(ROOT), "-B", args.build_dir,
-                 f"-DCMAKE_PREFIX_PATH={prefix.as_posix()}",
+                 f"-DCMAKE_PREFIX_PATH={prefix_path(prefixes)}",
                  f"-DCMAKE_BUILD_TYPE={args.config}",
                  f"-DCMAKE_INSTALL_PREFIX={Path(args.prefix).as_posix()}",
                  f"-DCYNODYR_BUILD_TESTS={extras}",

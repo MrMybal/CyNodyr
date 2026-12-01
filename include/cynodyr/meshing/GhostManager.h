@@ -22,8 +22,8 @@
 namespace cynodyr {
 
 struct GhostConfig {
-    double margin{200.0};        ///< A ghost is created when the entity is this close to a foreign zone.
-    double releaseMargin{250.0}; ///< And removed when it is farther than this: no flicker at the edge.
+    double margin{20'000.0};        ///< A ghost is created when the entity is this close (cm) to a foreign zone.
+    double releaseMargin{25'000.0}; ///< And removed when it is farther than this: no flicker at the edge.
 };
 
 struct GhostChange {
@@ -38,7 +38,7 @@ public:
 
     /// Re-evaluates one entity and appends what changed. The authority never holds a ghost of its
     /// own entity: a node that becomes the authority leaves the set (reported as removed).
-    void update(NetEntityId entity, const WorldPos &position, NodeId authority, const ZoneDirectory &zones,
+    void update(NetEntityId entity, const cyskalyr::DVec3 &position, NodeId authority, const ZoneDirectory &zones,
                 std::vector<GhostChange> &changes);
 
     /// The entity is gone: every node holding a ghost must drop it.

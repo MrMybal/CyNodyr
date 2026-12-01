@@ -32,31 +32,32 @@ using cytest::Transport;
 
 CY_TEST(ZoneDirectory_LookupSplitMergeAndSerialization) {
     ZoneDirectory zones;
-    const Aabb3d a{{1.0e7, -500, 0}, {1.0e7 + 1000, 500, 1000}};
-    const Aabb3d b{{1.0e7 + 1000, -500, 0}, {1.0e7 + 2000, 500, 1000}};
+    // Two 1 km x 1 km zones, 1 km tall, side by side along X, ten thousand kilometres from the origin.
+    const cyskalyr::DAabb a{{1.0e9, 0, -50'000}, {1.0e9 + 100'000, 100'000, 50'000}};
+    const cyskalyr::DAabb b{{1.0e9 + 100'000, 0, -50'000}, {1.0e9 + 200'000, 100'000, 50'000}};
     const ZoneId za = zones.addZone(a, 1).value();
     const ZoneId zb = zones.addZone(b, 2).value();
-    CHECK(zones.addZone(a.expanded(-10.0), 3).code() == ErrorCode::AlreadyExists); // overlaps
-    CHECK(zones.addZone({{0, 0, 0}, {0, 1, 1}}, 3).code() == ErrorCode::InvalidArgument);
-    CHECK(zones.nodeAt({1.0e7 + 999.999, 0, 500}) == 1);
-    CHECK(zones.nodeAt({1.0e7 + 1000.0, 0, 500}) == 2); // the border belongs to exactly one zone
+    CHECK(zones.addZone(cyskalyr::inflated(a, -1'000.0), 3).code() == ErrorCode::AlreadyExists); // overlaps
+    CHECK(zones.addZone({{0, 0, 0}, {0, 100, 100}}, 3).code() == ErrorCode::InvalidArgument);
+    CHECK(zones.nodeAt({1.0e9 + 99'999.9, 50'000, 0}) == 1);
+    CHECK(zones.nodeAt({1.0e9 + 100'000.0, 50'000, 0}) == 2); // the border belongs to exactly one zone
     CHECK(zones.nodeAt({0, 0, 0}) == kInvalidNode);
     CHECK(zones.neighbors(za) == std::vector<ZoneId>{zb});
 
     std::vector<NodeId> near;
-    zones.nodesNear({1.0e7 + 850, 0, 500}, 200.0, 1, near);
+    zones.nodesNear({1.0e9 + 85'000, 50'000, 0}, 20'000.0, 1, near); // 150 m from zone B, margin 200 m
     CHECK(near == std::vector<NodeId>{2});
     near.clear();
-    zones.nodesNear({1.0e7 + 700, 0, 500}, 200.0, 1, near);
+    zones.nodesNear({1.0e9 + 70'000, 50'000, 0}, 20'000.0, 1, near); // 300 m
     CHECK(near.empty());
 
-    // Split zone A at x = +400: the lower part stays, the upper part goes to node 3.
+    // Split zone A at x = +40'000 (400 m): the lower part stays, the upper part goes to node 3.
     const std::uint64_t versionBefore = zones.version();
-    const ZoneId zc = zones.split(za, 0, 1.0e7 + 400, 3).value();
+    const ZoneId zc = zones.split(za, 0, 1.0e9 + 40'000, 3).value();
     CHECK(zones.version() > versionBefore);
     CHECK(zones.find(zc)->parent == za && zones.find(zc)->node == 3);
-    CHECK(zones.nodeAt({1.0e7 + 399, 0, 500}) == 1 && zones.nodeAt({1.0e7 + 400, 0, 500}) == 3);
-    CHECK(zones.split(za, 0, 1.0e7 + 400, 3).code() == ErrorCode::InvalidArgument); // on the face: empty half
+    CHECK(zones.nodeAt({1.0e9 + 39'900, 50'000, 0}) == 1 && zones.nodeAt({1.0e9 + 40'000, 50'000, 0}) == 3);
+    CHECK(zones.split(za, 0, 1.0e9 + 40'000, 3).code() == ErrorCode::InvalidArgument); // on the face: empty half
     CHECK(zones.merge(zb, za).code() == ErrorCode::InvalidArgument);                // not adjacent any more
 
     ByteWriter writer;
@@ -74,36 +75,37 @@ CY_TEST(ZoneDirectory_LookupSplitMergeAndSerialization) {
     CHECK(zones.zones().size() == 2 && zones.find(za)->bounds == a);
     CHECK(zones.zonesOf(3).empty() && !zones.ownsAny(3));
 
-    // Zones are built from sectors when the game thinks in sectors.
-    const Aabb3d sectors = ZoneDirectory::fromSectors({0, 0, 0}, {2, 1, 1});
-    CHECK((sectors.max == Vec3d{2 * kDefaultSectorSize, kDefaultSectorSize, kDefaultSectorSize}));
+    // Zones are built from sectors when the game thinks in sectors (CySkalyr's default: 65'536 cm = 655.36 m).
+    const cyskalyr::DAabb sectors = ZoneDirectory::fromSectors({0, 0, 0}, {2, 1, 1});
+    CHECK((sectors.lower == cyskalyr::DVec3{0.0, 0.0, 0.0}));
+    CHECK((sectors.upper == cyskalyr::DVec3{131'072.0, 65'536.0, 65'536.0}));
 }
 
 CY_TEST(Ghosts_AppearNearBordersWithHysteresis) {
     ZoneDirectory zones;
-    (void)zones.addZone({{0, -500, 0}, {1000, 500, 1000}}, 1);
-    (void)zones.addZone({{1000, -500, 0}, {2000, 500, 1000}}, 2);
-    GhostManager ghosts({200.0, 250.0});
+    (void)zones.addZone({{0, 0, -50'000}, {100'000, 100'000, 50'000}}, 1);
+    (void)zones.addZone({{100'000, 0, -50'000}, {200'000, 100'000, 50'000}}, 2);
+    GhostManager ghosts({20'000.0, 25'000.0}); // 200 m, released beyond 250 m
     const NetEntityId e = NetEntityId::make(1, 1);
     std::vector<GhostChange> changes;
 
-    ghosts.update(e, {700, 0, 500}, 1, zones, changes);
+    ghosts.update(e, {70'000, 50'000, 0}, 1, zones, changes);
     CHECK(changes.empty() && ghosts.ghostCount() == 0);
-    ghosts.update(e, {810, 0, 500}, 1, zones, changes); // 190 m from node 2's zone
+    ghosts.update(e, {81'000, 50'000, 0}, 1, zones, changes); // 190 m from node 2's zone
     REQUIRE(changes.size() == 1);
     CHECK(changes[0].added && changes[0].node == 2 && ghosts.holds(e, 2));
     changes.clear();
-    ghosts.update(e, {770, 0, 500}, 1, zones, changes); // 230 m: inside the hysteresis band, kept
+    ghosts.update(e, {77'000, 50'000, 0}, 1, zones, changes); // 230 m: inside the hysteresis band, kept
     CHECK(changes.empty() && ghosts.holds(e, 2));
-    ghosts.update(e, {740, 0, 500}, 1, zones, changes); // 260 m: released
+    ghosts.update(e, {74'000, 50'000, 0}, 1, zones, changes); // 260 m: released
     REQUIRE(changes.size() == 1);
     CHECK(!changes[0].added && !ghosts.holds(e, 2));
     changes.clear();
 
     // After a handoff the roles swap: node 2 simulates it, node 1 holds the ghost.
-    ghosts.update(e, {990, 0, 500}, 1, zones, changes);
+    ghosts.update(e, {99'000, 50'000, 0}, 1, zones, changes);
     changes.clear();
-    ghosts.update(e, {1010, 0, 500}, 2, zones, changes);
+    ghosts.update(e, {101'000, 50'000, 0}, 2, zones, changes);
     CHECK(ghosts.holds(e, 1) && !ghosts.holds(e, 2));
     CHECK(changes.size() == 2);
     changes.clear();
@@ -163,7 +165,7 @@ CY_TEST(Handoff_TwoPhasesNeverLeaveTwoAuthorities) {
     wire(b);
     const NetEntityId e = NetEntityId::make(1, 42);
     EntityData data;
-    data.state.position = {1.0e7, 2.0, 3.0};
+    data.state.position = {1.0e9, 300.0, 200.0};
     data.state.payload = {9, 8, 7};
     a.authoritative[e.value] = data;
 
@@ -281,28 +283,28 @@ CY_TEST(Handoff_TwoPhasesNeverLeaveTwoAuthorities) {
 }
 
 CY_TEST(Splitter_CutsAtTheMedianOfThePopulation) {
-    const Aabb3d bounds{{0, -500, 0}, {1000, 500, 1000}};
-    std::vector<WorldPos> positions;
+    const cyskalyr::DAabb bounds{{0, 0, -50'000}, {100'000, 100'000, 50'000}};
+    std::vector<cyskalyr::DVec3> positions;
     for (int i = 0; i < 100; ++i) {
         // Crowded on the left third, a few on the right: the median is far from the middle of the box.
-        positions.push_back({i < 80 ? 10.0 + i * 3.0 : 600.0 + i, 0.0, 400.0 + (i % 7)});
+        positions.push_back({i < 80 ? 1'000.0 + i * 300.0 : 60'000.0 + i * 100.0, 40'000.0 + (i % 7) * 100.0, 0.0});
     }
     int axis = -1;
     double cut = 0.0;
-    REQUIRE(DynamicSplitter::medianCut(bounds, positions, 50.0, axis, cut));
+    REQUIRE(DynamicSplitter::medianCut(bounds, positions, 5'000.0, axis, cut));
     CHECK(axis == 0);
     int left = 0;
-    for (const WorldPos &p : positions) {
+    for (const cyskalyr::DVec3 &p : positions) {
         left += p.x < cut ? 1 : 0;
     }
     CHECK(left == 50); // half of the population on each side
-    CHECK(cut > 100.0 && cut < 300.0);
+    CHECK(cut > 10'000.0 && cut < 30'000.0);
 
-    std::vector<WorldPos> stacked(50, WorldPos{10.0, 0.0, 10.0});
-    CHECK(!DynamicSplitter::medianCut(bounds, stacked, 50.0, axis, cut)); // nothing separates them
-    std::vector<WorldPos> edge{{1.0, 0, 1.0}, {2.0, 0, 1.0}};
-    REQUIRE(DynamicSplitter::medianCut(bounds, edge, 50.0, axis, cut));
-    CHECK(cut == 50.0); // never a sliver thinner than minExtent
+    std::vector<cyskalyr::DVec3> stacked(50, cyskalyr::DVec3{1'000.0, 1'000.0, 0.0});
+    CHECK(!DynamicSplitter::medianCut(bounds, stacked, 5'000.0, axis, cut)); // nothing separates them
+    std::vector<cyskalyr::DVec3> edge{{100.0, 100.0, 0}, {200.0, 100.0, 0}};
+    REQUIRE(DynamicSplitter::medianCut(bounds, edge, 5'000.0, axis, cut));
+    CHECK(cut == 5'000.0); // never a sliver thinner than minExtent
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -318,7 +320,7 @@ constexpr RpcId kRpcApplyDamage = rpcId("Combat.ApplyDamage");
 constexpr RpcId kRpcHit = rpcId("Combat.Hit");
 constexpr TypeId kTypeAvatar = typeId("Avatar");
 constexpr TypeId kTypeNpc = typeId("Npc");
-constexpr double kStep = 4.0; // metres per input
+constexpr double kStep = 400.0; // cm per input (4 m)
 
 struct AvatarPayload {
     std::uint32_t health{100};
@@ -358,7 +360,7 @@ struct NodeSide {
         };
         (void)n.rpc().bind(RpcKind::CrossNode, kRpcSpawnAvatar, [&n](const RpcContext &, ByteReader &args) {
             const NodeId client = args.u32();
-            const WorldPos position = args.vec3d();
+            const cyskalyr::DVec3 position = args.vec3d();
             if (!args.ok()) {
                 return Status{ErrorCode::Malformed};
             }
@@ -382,7 +384,7 @@ struct NodeSide {
             if (!args.ok() || shooter == nullptr || target == nullptr) {
                 return Status{ErrorCode::NotFound};
             }
-            if (distance(shooter->data.state.position, target->data.state.position) > 600.0) {
+            if (cyskalyr::distance(shooter->data.state.position, target->data.state.position) > 60'000.0) { // 600 m
                 return Status{ErrorCode::OutOfRange};
             }
             ++shotsValidated;
@@ -426,14 +428,14 @@ struct ClientSide {
 CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
     cytest::Network network(transport);
     const auto clientSim = cytest::makeSim(60.0, 20.0, 0.08); // the internet
-    const WorldPos origin{1.0e7, 0.0, 1.0e7};
-    const auto at = [&](double x, double z = 500.0) { return origin + Vec3d{x, 0.0, z}; };
+    const cyskalyr::DVec3 origin{1.0e9, 1.0e9, 0.0}; // ten thousand kilometres out on the ground plane
+    const auto at = [&](double x, double y = 50'000.0) { return origin + cyskalyr::DVec3{x, y, 0.0}; };
 
     // --- The layer, with one backend per network ---------------------------------------------------
     cytest::Endpoint layerClientEnd = network.make("layer-clients", clientSim);
     cytest::Endpoint layerMeshEnd = network.make("layer-mesh"); // the datacentre: a clean link
     ReplicationLayerConfig layerConfig;
-    layerConfig.ghosts = {200.0, 250.0};
+    layerConfig.ghosts = {20'000.0, 25'000.0}; // 200 m / 250 m
     auto layerResult = ReplicationLayer::create(layerClientEnd.backend, layerMeshEnd.backend, layerConfig);
     REQUIRE(layerResult.ok());
     ReplicationLayer &layer = *layerResult.value();
@@ -494,7 +496,7 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
     // When a client joins, the layer asks the node of its spawn point for an avatar.
     layer.callbacks.onClientJoined = [&](const PeerId &peer, NodeId client) {
         const std::size_t index = clientIndex.at(peer);
-        const WorldPos spawn = index == 0 ? at(700.0) : at(1100.0);
+        const cyskalyr::DVec3 spawn = index == 0 ? at(70'000.0) : at(110'000.0);
         ByteWriter args;
         args.u32(client);
         args.vec3d(spawn);
@@ -550,8 +552,8 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
 
     // --- Static layout: two adjacent zones -----------------------------------------------------------
     REQUIRE(cytest::pumpUntil(10'000, step, [&] { return layer.nodes().size() == 3; }));
-    const Aabb3d boundsA{at(0.0, 0.0) + Vec3d{0, -500, 0}, at(1000.0, 1000.0) + Vec3d{0, 500, 0}};
-    const Aabb3d boundsB{at(1000.0, 0.0) + Vec3d{0, -500, 0}, at(2000.0, 1000.0) + Vec3d{0, 500, 0}};
+    const cyskalyr::DAabb boundsA{at(0.0, 0.0) + cyskalyr::DVec3{0, 0, -50'000}, at(100'000.0, 100'000.0) + cyskalyr::DVec3{0, 0, 50'000}};
+    const cyskalyr::DAabb boundsB{at(100'000.0, 0.0) + cyskalyr::DVec3{0, 0, -50'000}, at(200'000.0, 100'000.0) + cyskalyr::DVec3{0, 0, 50'000}};
     const ZoneId zoneA = layer.addZone(boundsA, 1).value();
     REQUIRE(layer.addZone(boundsB, 2).ok());
     CHECK(layer.idleNodes() == std::vector<NodeId>{3});
@@ -577,7 +579,7 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
     c1.walk = 40; // 700 -> 860 m
     REQUIRE(cytest::pumpUntil(10'000, step, [&] {
         const NetEntity *e = node1.world().find(p1);
-        return e != nullptr && e->data.state.position.x == at(860.0).x && node2.isGhost(p1);
+        return e != nullptr && e->data.state.position.x == at(86'000.0).x && node2.isGhost(p1);
     }));
     REQUIRE(cytest::pumpUntil(5000, step, [&] {
         const NetEntity *ghost = node2.world().find(p1);
@@ -629,7 +631,7 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
         [&] {
             const NetEntity *e = node2.world().find(p1);
             const Replica *r = c1.client->core().find(p1);
-            return shots == 6 && e != nullptr && node2.isAuthoritative(p1) && e->data.state.position.x == at(1300.0).x &&
+            return shots == 6 && e != nullptr && node2.isAuthoritative(p1) && e->data.state.position.x == at(130'000.0).x &&
                    payloadOf(e->data).health == 30 && r != nullptr && r->data == e->data && !node1.world().contains(p1);
         }));
     {
@@ -642,7 +644,7 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
         // Every input was applied exactly once, in order, across two nodes and a lossy client link.
         CHECK(payload.inputs == 150);
         CHECK(e->data.lastInputTick == 150);
-        CHECK(e->data.state.position.x == origin.x + 1300.0);
+        CHECK(e->data.state.position.x == origin.x + 130'000.0);
         // Every shot landed exactly once, wherever the target was simulated at that instant.
         CHECK(payload.health == 30);
         CHECK(nodes[0]->damageApplied + nodes[1]->damageApplied == 2 + 6);
@@ -670,8 +672,8 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
         EntityData data;
         data.typeId = kTypeNpc;
         // Spread over the zone, denser to the west: the balanced cut is not the middle of the box.
-        const double x = i < 200 ? 40.0 + 2.0 * i : 450.0 + 5.0 * (i - 200);
-        data.state.position = at(x, 100.0 + 2.5 * i);
+        const double x = i < 200 ? 4'000.0 + 200.0 * i : 45'000.0 + 500.0 * (i - 200);
+        data.state.position = at(x, 10'000.0 + 250.0 * i);
         npcs.push_back(node1.spawn(data).id);
     }
     expectedTotal = 302;
@@ -692,7 +694,7 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
     }));
     cytest::pumpFor(300, step);
     std::printf("    split: zone cut at x = +%.1f m, node 1 keeps %zu entities, node 3 takes %zu (worst handoff %.1f ms)\n",
-                lastDecision.coordinate - origin.x, node1.authoritativeCount(), node3.authoritativeCount(),
+                (lastDecision.coordinate - origin.x) / 100.0, node1.authoritativeCount(), node3.authoritativeCount(),
                 node1.handoff().stats().worstLatencyMs);
     CHECK(lastDecision.kind == SplitDecision::Kind::Split && lastDecision.zone == zoneA && lastDecision.targetNode == 3);
     CHECK(layer.zones().zones().size() == 3);
@@ -703,12 +705,12 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
     const std::size_t movedBySplit = node3.authoritativeCount();
     CHECK(node1.authoritativeCount() + movedBySplit == 300);
     CHECK_MSG(movedBySplit >= 147 && movedBySplit <= 150, std::to_string(movedBySplit));
-    CHECK(lastDecision.coordinate - origin.x > 300.0 && lastDecision.coordinate - origin.x < 400.0);
+    CHECK(lastDecision.coordinate - origin.x > 30'000.0 && lastDecision.coordinate - origin.x < 40'000.0);
     for (const NetEntityId id : npcs) {
         const NetEntity *mirrored = layer.world().find(id);
         REQUIRE(mirrored != nullptr);
         const double beyondCut = mirrored->data.state.position.x - lastDecision.coordinate;
-        if (beyondCut >= 0.0 && beyondCut < 2.0) {
+        if (beyondCut >= 0.0 && beyondCut < 200.0) { // SimNodeConfig::handoffHysteresis (2 m)
             continue; // inside the hysteresis band: either node is right
         }
         const NodeId expected = beyondCut < 0.0 ? 1 : 3;
@@ -792,7 +794,7 @@ CY_NET_TEST(Mesh_GhostsHandoffAndDynamicSplitMerge) {
     REQUIRE(cytest::pumpUntil(10'000, step, [&] {
         const NetEntity *e = node1.world().find(p1);
         const Replica *r = c1.client->core().find(p1);
-        return e->data.state.position.x == origin.x + 1320.0 && r != nullptr && r->data == e->data;
+        return e->data.state.position.x == origin.x + 132'000.0 && r != nullptr && r->data == e->data;
     }));
     CHECK(payloadOf(node1.world().find(p1)->data).inputs == 155);
     CHECK(!c1.disconnected && !c2.disconnected && c1.avatarDespawns == 0 && c2.avatarDespawns == 0);

@@ -90,7 +90,7 @@ only when the backlog would exceed `maxPendingSendBytes` (default 8 MiB).
 | Field | Type | Value |
 |-------|------|-------|
 | magic | `u32` | `kWireMagic` = `0x444E5943` (the bytes `C Y N D`) |
-| version | `u16` | `kWireProtocolVersion` = 1 |
+| version | `u16` | `kWireProtocolVersion` = 2 (revision 1, CyNodyr 0.1, had the same layout with positions in metres) |
 | appId | `u32` | `SessionBridgeOptions::appId`; both ends must use the same value |
 
 The frame must be exactly these 10 bytes. A session is reported `Connected` when the remote hello
@@ -192,7 +192,7 @@ keeping only the low bytes that are not zero:
 | count | `u8` | 0 to 8 |
 | diff | `count` bytes | Low bytes of `bits(baseline) XOR bits(current)`, least significant first |
 
-A move of a few metres at 10^7 m leaves the sign, the exponent and the top of the mantissa
+Coordinates are centimetres (CySkalyr's unit). A move of a few metres at 10^4 km (10^9 cm) leaves the sign, the exponent and the top of the mantissa
 unchanged, so only a few low bytes are non-zero. The encoding is lossless: the receiver rebuilds
 the exact `double`.
 

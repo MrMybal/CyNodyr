@@ -335,7 +335,7 @@ void SimNode::scanBorders(TimeUs now) {
         }
         const Zone *zone = zones_.zoneAt(entity.data.state.position);
         if (zone == nullptr || zone->node == config_.nodeId || zone->node == kInvalidNode ||
-            zone->bounds.depthInside(entity.data.state.position) < config_.handoffHysteresis) {
+            cyskalyr::depthInside(zone->bounds, entity.data.state.position) < config_.handoffHysteresis) {
             continue;
         }
         const auto retry = handoffRetryAt_.find(id);

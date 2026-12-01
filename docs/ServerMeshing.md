@@ -57,8 +57,9 @@ auto node = SimNode::create(nodeBackend, nodeConfig);
 (void)node.value()->connect(layerMeshPeerId, layerMeshAddress);
 
 // Static layout, once the nodes are registered (layer.nodes()).
-(void)layer.addZone({{0, -500, 0}, {1000, 500, 1000}}, 1);       // Aabb3d, node id
-(void)layer.addZone({{1000, -500, 0}, {2000, 500, 1000}}, 2);
+// cyskalyr::DAabb in centimetres (+Z up): two 1 km zones side by side; then the node id.
+(void)layer.addZone({{0, -50'000, 0}, {100'000, 50'000, 100'000}}, 1);
+(void)layer.addZone({{100'000, -50'000, 0}, {200'000, 50'000, 100'000}}, 2);
 
 // Every tick, in each process:
 layer.tick(now);
@@ -121,12 +122,15 @@ entity, which runs on node 1.
 
 ## ZoneDirectory
 
-A `Zone` is `{ id, bounds, node, parent }`. Bounds are `Aabb3d` boxes in world coordinates with an
-inclusive minimum and an exclusive maximum, so a point on a shared face belongs to exactly one
-zone. `ZoneDirectory::fromSectors(min, maxExclusive)` builds a box from `SectorCoord`s.
+A `Zone` is `{ id, bounds, node, parent }`. Bounds are `cyskalyr::DAabb` boxes in world coordinates
+(centimetres) read as half-open, `[lower, upper)` (`cyskalyr::containsHalfOpen`), so a point on a
+shared face belongs to exactly one zone. `ZoneDirectory::fromSectors(min, maxExclusive)` builds a
+box from `cyskalyr::SectorCoord`s (sectors of `cyskalyr::kDefaultSectorSize`, 655.36 m, unless a
+size is given). A default-constructed `Zone` has the empty box (CySkalyr's default), which
+`addZone` and `read` refuse.
 
-- `addZone` refuses an empty or non-finite box or a null node (`InvalidArgument`) and a box that
-  overlaps an existing zone (`AlreadyExists`).
+- `addZone` refuses an empty, flat or non-finite box or a null node (`InvalidArgument`) and a box
+  whose interior overlaps an existing zone (`AlreadyExists`, `cyskalyr::overlapsInterior`).
 - `zoneAt(position)` / `nodeAt(position)` look a point up; `nodeAt` returns `kInvalidNode` outside
   every zone. `nodesNear(position, margin, exclude, out)` lists the other nodes with a zone within
   `margin`. `neighbors(id, margin)` lists nearby zones.
@@ -142,10 +146,10 @@ outside every zone simply stays with its current node.
 
 ## Ghosts
 
-An entity is simulated by one node only. When it comes within `GhostConfig::margin` (default 200 m)
+An entity is simulated by one node only. When it comes within `GhostConfig::margin` (default 20 000 cm, 200 m)
 of a zone simulated by another node, that node receives a ghost of it, kept fresh with deltas
 (`MeshMsg::GhostUpsert`). The ghost is removed (`GhostRemove`) once the entity is farther than
-`GhostConfig::releaseMargin` (default 250 m) — the gap between the two margins prevents flicker at
+`GhostConfig::releaseMargin` (default 25 000 cm, 250 m) — the gap between the two margins prevents flicker at
 the edge; a release margin below the margin is raised to it.
 
 `GhostManager` runs in the layer, which knows every entity and the whole directory. It re-evaluates
@@ -251,8 +255,8 @@ acquired and refused handoffs and records the latency from `Prepare` to `CommitA
 
 ### Hysteresis
 
-An entity is handed over only once it is `SimNodeConfig::handoffHysteresis` metres (default 2.0)
-deep inside the other node's zone (`Aabb3d::depthInside`), so that one walking along a border does
+An entity is handed over only once it is `SimNodeConfig::handoffHysteresis` centimetres (default
+200, 2 m) deep inside the other node's zone (`cyskalyr::depthInside`), so that one walking along a border does
 not bounce between two nodes. At most `SimNodeConfig::maxHandoffsPerTick` (32) handoffs are started
 per tick, which spreads the migration that follows a split.
 
@@ -277,7 +281,7 @@ load every `SimNodeConfig::loadReportIntervalUs` (250 ms).
 | `mergeEntityThreshold` | 600 | Combined entities below which two halves are merged |
 | `sustainUs` | 1 s | How long a condition must hold before acting |
 | `cooldownUs` | 3 s | Minimum time between two changes of the directory |
-| `minZoneExtent` | 50.0 | A cut never leaves a zone thinner than this |
+| `minZoneExtent` | 5000.0 | A cut never leaves a zone thinner than this (cm, 50 m) |
 
 **Split.** Among the nodes that reported a load, own a zone and have been overloaded for
 `sustainUs`, the most populated is chosen (populations are counted in the layer's mirror, not taken

@@ -105,7 +105,7 @@ public:
 
     [[nodiscard]] const ZoneDirectory &zones() const noexcept { return zones_; }
     /// Assigns a region of the world to a SimNode and publishes the directory.
-    Result<ZoneId> addZone(const Aabb3d &bounds, NodeId node);
+    Result<ZoneId> addZone(const cyskalyr::DAabb &bounds, NodeId node);
     /// Edits the directory in place (`edit(ZoneDirectory &)`), then publishes it.
     void editZones(const std::function<void(ZoneDirectory &zones)> &edit);
     [[nodiscard]] DynamicSplitter &splitter() noexcept { return splitter_; }

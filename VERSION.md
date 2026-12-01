@@ -4,6 +4,37 @@ The version is defined in `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) and 
 `include/cynodyr/core/Version.h`. The wire protocol has its own revision, `kWireProtocolVersion`:
 two endpoints must agree on it to open a session.
 
+## 0.2.0 — 2026-12-01
+
+Wire protocol revision 2. Built and validated against CyTransport 0.1.1, CySkalyr 0.8.0 and
+CySokl 0.2.0; requires CySkalyr 0.7 or later within 0.x. **Breaking**: public types, units and
+protocol revision change; a 0.1 and a 0.2 endpoint refuse each other at the hello.
+
+- **Maths from CySkalyr.** CyNodyr's own vector, quaternion, box and sector types are gone. The
+  public API uses `cyskalyr::DVec3` (world positions), `cyskalyr::Quat`, `cyskalyr::Vec3`,
+  `cyskalyr::DAabb` and `cyskalyr::SectorCoord` (now `int64`), with no compatibility alias.
+  `CySkalyr::CySkalyr` is linked publicly and found by `CyNodyrConfig.cmake`.
+- **Convention of every Cyngine library**: +X forward, +Y right, +Z up, left-handed, **1 unit =
+  1 cm**. Every default distance is ×100: interest tiers 6 000 / 20 000 / 60 000 / 150 000 /
+  400 000 cm, cell floor 100 cm, ghost margins 20 000 / 25 000 cm, handoff hysteresis 200 cm,
+  `minZoneExtent` 5 000 cm. Sectors default to CySkalyr's 65 536 cm (655.36 m) instead of 1 024 m.
+- **Wire protocol revision 2**: same byte layout as revision 1, but coordinates are centimetres.
+- **Layout**: `EntityState::rotation` comes first (a `Quat` is aligned on 16 bytes; after the
+  position it would pad and raise MSVC C4324 in consumers). `EntityState` stays 80 bytes on x64.
+- **Determinism**: zone membership, overlap, distances, handoff depth, interest cells, the rewind
+  ray and clock rounding use CySkalyr's exact functions (`containsHalfOpen`, `overlapsInterior`,
+  `distanceSquared`, `depthInside`, `floorToI64`, `roundToI64`, `intersect(DRay, DSphere)`,
+  `sqrt`): no `<cmath>` left in the library. Conversions to integers are now defined for every
+  input (saturation, 0 for NaN) instead of undefined behaviour out of range.
+- **Bits that change** (no stored reference depends on them): `nlerp` of the interpolation buffer
+  (≤ 1.8e-7 per component), the entry distance of the rewind ray (last bits).
+- **New**: `cynodyr::libraryFloatEnvironmentIsStrict()`. A test checks it, CySkalyr's own probes
+  and `cyskalyr::linkedVersion() == cyskalyr::kCySkalyrVersion`.
+- **Build**: `scripts/build.py`, `validate.py` and `build_android.py` take `--cyskalyr-prefix`
+  and `--cysokl-prefix` (or `CYSKALYR_PREFIX` / `CYSOKL_PREFIX`, or sibling checkouts).
+- **Tests and examples** use centimetres, +Z up, `cyskalyr::sin`/`cos` and `cysokl::Pcg32` instead
+  of the C library and `<random>`.
+
 ## 0.1.0 — 2026-11-29
 
 First release. Wire protocol revision 1. Built and validated against CyTransport 0.1.1.

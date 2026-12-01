@@ -4,7 +4,7 @@
 /// Spatial interest management in Large World Coordinates: which entities matter to an observer,
 /// and how often each must be refreshed.
 ///
-/// Entities live in a sparse grid keyed by 64-bit cell coordinates, so a world can span 10^7 m and
+/// Entities live in a sparse grid keyed by 64-bit cell coordinates, so a world can span 10^4 km and
 /// more without precision loss or dense storage. Distance bands map to update rates (60 Hz close to
 /// the observer down to 1 Hz far away); relevance layers hide whole groups (teams, instances,
 /// dimensions) from observers that do not share a layer bit.
@@ -19,7 +19,8 @@
 
 namespace cynodyr {
 
-/// Entities closer than `maxDistance` (and farther than the previous tier) refresh at `hz`.
+/// Entities closer than `maxDistance` (centimetres; and farther than the previous tier) refresh at
+/// `hz`.
 struct RateTier {
     double maxDistance{0.0};
     double hz{0.0};
@@ -27,8 +28,11 @@ struct RateTier {
 
 struct InterestConfig {
     /// Ascending by distance. The last tier's distance is the relevance range.
-    std::vector<RateTier> tiers{{60.0, 60.0}, {200.0, 30.0}, {600.0, 10.0}, {1500.0, 4.0}, {4000.0, 1.0}};
-    /// Edge of a grid cell, in metres. 0 picks a quarter of the relevance range (hysteresis included).
+    /// Defaults: 60 Hz up to 60 m, 30 Hz up to 200 m, 10 Hz up to 600 m, 4 Hz up to 1.5 km, 1 Hz up to 4 km.
+    std::vector<RateTier> tiers{
+        {6'000.0, 60.0}, {20'000.0, 30.0}, {60'000.0, 10.0}, {150'000.0, 4.0}, {400'000.0, 1.0}};
+    /// Edge of a grid cell, in centimetres. 0 picks a quarter of the relevance range (hysteresis
+    /// included), at least one metre.
     double cellSize{0.0};
     /// An entity already known to an observer stays relevant up to range * leaveHysteresis, so that
     /// one hovering at the edge does not flicker in and out.
@@ -36,7 +40,7 @@ struct InterestConfig {
 };
 
 struct Observer {
-    WorldPos position{};
+    cyskalyr::DVec3 position{};
     std::uint32_t layerMask{0xFFFFFFFFu};
     double rangeScale{1.0}; ///< Scales every tier distance (scopes, vehicles, spectators).
 };
@@ -52,7 +56,7 @@ class InterestGraph {
 public:
     explicit InterestGraph(const InterestConfig &config = {});
 
-    void upsert(NetEntityId id, const WorldPos &position, std::uint32_t layerMask, bool alwaysRelevant);
+    void upsert(NetEntityId id, const cyskalyr::DVec3 &position, std::uint32_t layerMask, bool alwaysRelevant);
     void remove(NetEntityId id);
     void clear();
 
@@ -87,25 +91,25 @@ private:
     /// What a query reads, stored contiguously per cell: a query touches no other memory.
     struct CellItem {
         NetEntityId id;
-        WorldPos position;
+        cyskalyr::DVec3 position;
         std::uint32_t layerMask;
     };
     struct Entry {
-        WorldPos position;
+        cyskalyr::DVec3 position;
         std::uint32_t layerMask;
         bool always;
         CellKey cell;
         std::uint32_t slot; ///< Index of the entity in its cell.
         std::uint64_t stamp;
     };
-    [[nodiscard]] CellKey cellOf(const WorldPos &p) const noexcept;
+    [[nodiscard]] CellKey cellOf(const cyskalyr::DVec3 &p) const noexcept;
     void addToCell(NetEntityId id, Entry &entry);
     void removeFromCell(const Entry &entry);
-    void consider(NetEntityId id, const WorldPos &position, std::uint32_t layerMask, bool always,
+    void consider(NetEntityId id, const cyskalyr::DVec3 &position, std::uint32_t layerMask, bool always,
                   const Observer &observer, std::vector<Relevance> &out) const;
 
     InterestConfig config_;
-    double cellSize_{1.0};
+    double cellSize_{100.0};
     double range_{0.0};
     double maxRate_{0.0};
     double minRate_{0.0};

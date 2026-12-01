@@ -13,7 +13,9 @@
 #include <cynodyr/realtime/RewindHistory.h>
 #include <cynodyr/topology/ClientServer.h>
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
+#include <cyskalyr/core/Scalar.h>
+
 #include <cstring>
 #include <map>
 #include <optional>
@@ -24,18 +26,19 @@ using cytest::Transport;
 
 namespace {
 
-/// A small deterministic character controller: damped velocity driven by a 2-axis input.
-/// The same code runs on the client (prediction) and on the server (authority).
+/// A small deterministic character controller: damped velocity driven by a 2-axis input on the
+/// ground plane (x forward, y right; z up). The same code runs on the client (prediction) and on
+/// the server (authority).
 struct MoverSim final : ISimulationAdapter {
-    Vec3d position{};
-    Vec3d velocity{};
+    cyskalyr::DVec3 position{};
+    cyskalyr::DVec3 velocity{};
 
     void applyInput(std::span<const std::uint8_t> input, double dt) override {
         const double ax = input.size() > 0 ? static_cast<double>(static_cast<std::int8_t>(input[0])) : 0.0;
-        const double az = input.size() > 1 ? static_cast<double>(static_cast<std::int8_t>(input[1])) : 0.0;
-        velocity.x = velocity.x * 0.90 + ax * 0.03; // about 12 m/s at full stick
-        velocity.z = velocity.z * 0.90 + az * 0.03;
-        velocity.y = velocity.y * 0.90;
+        const double ay = input.size() > 1 ? static_cast<double>(static_cast<std::int8_t>(input[1])) : 0.0;
+        velocity.x = velocity.x * 0.90 + ax * 3.0; // cm/s; about 1'200 cm/s (12 m/s) at full stick
+        velocity.y = velocity.y * 0.90 + ay * 3.0;
+        velocity.z = velocity.z * 0.90;
         position += velocity * dt;
     }
     void saveState(std::vector<std::uint8_t> &out) const override {
@@ -60,9 +63,9 @@ struct MoverSim final : ISimulationAdapter {
 
 std::vector<std::uint8_t> inputFor(Tick tick) {
     // A wandering but fully reproducible stick.
-    const auto ax = static_cast<std::int8_t>(std::lround(40.0 * std::sin(tick * 0.05)));
-    const auto az = static_cast<std::int8_t>(std::lround(30.0 * std::cos(tick * 0.031)));
-    return {static_cast<std::uint8_t>(ax), static_cast<std::uint8_t>(az)};
+    const auto ax = static_cast<std::int8_t>(cyskalyr::roundToI64(40.0 * cyskalyr::sin(tick * 0.05)));
+    const auto ay = static_cast<std::int8_t>(cyskalyr::roundToI64(30.0 * cyskalyr::cos(tick * 0.031)));
+    return {static_cast<std::uint8_t>(ax), static_cast<std::uint8_t>(ay)};
 }
 
 } // namespace
@@ -74,7 +77,7 @@ std::vector<std::uint8_t> inputFor(Tick tick) {
 CY_TEST(Prediction_AgreesThenCorrectsExactlyOnce) {
     MoverSim client;
     MoverSim server;
-    client.position = server.position = {1.0e7, 0.0, -1.0e7};
+    client.position = server.position = {1.0e9, -1.0e9, 0.0}; // centimetres: 10^7 m out on both ground axes
     PredictionBuffer prediction(client);
     const double dt = 1.0 / 60.0;
 
@@ -96,8 +99,8 @@ CY_TEST(Prediction_AgreesThenCorrectsExactlyOnce) {
     CHECK(prediction.reconcile(5, server.saved()).stale); // an old state is ignored
 
     // The server knocks the entity back between inputs 10 and 11: the client could not know.
-    server.velocity.x += 9.0;
-    server.position.y += 2.0;
+    server.velocity.x += 900.0;
+    server.position.z += 200.0;
     const ReconcileResult knock = prediction.reconcile(10, server.saved()); // same input tick, new state
     CHECK(knock.corrected);
     CHECK(knock.replayed == 10);
@@ -110,7 +113,7 @@ CY_TEST(Prediction_AgreesThenCorrectsExactlyOnce) {
     CHECK(prediction.stats().corrections == 1);
     CHECK(prediction.pending() == 0);
     CHECK(client.saved() == server.saved());
-    CHECK(client.position.y == 2.0);
+    CHECK(client.position.z == 200.0);
 
     // An input the server never received (lost beyond redundancy): corrected when the next arrives.
     for (Tick tick = 21; tick <= 25; ++tick) {
@@ -146,14 +149,14 @@ CY_TEST(Prediction_AgreesThenCorrectsExactlyOnce) {
 
 CY_TEST(Interpolation_IsExactInLargeWorldCoordinates) {
     InterpolationBuffer buffer;
-    const WorldPos base{1.0e7, 250.0, -1.0e7};
-    const Vec3f velocity{6.0f, 0.0f, -3.0f}; // metres per second; one time unit is a 60 Hz tick
+    const cyskalyr::DVec3 base{1.0e9, -1.0e9, 25'000.0};
+    const cyskalyr::Vec3 velocity{600.0f, -300.0f, 0.0f}; // centimetres per second; one time unit is a 60 Hz tick
     const auto at = [&](double tick) {
-        return base + Vec3d{6.0, 0.0, -3.0} * (tick / 60.0);
+        return base + cyskalyr::DVec3{600.0, -300.0, 0.0} * (tick / 60.0);
     };
     // Snapshots arrive irregularly and out of order.
     for (const double tick : {100.0, 103.0, 101.0, 110.0, 107.0}) {
-        buffer.push({tick, at(tick), Quat{}, velocity});
+        buffer.push({tick, at(tick), cyskalyr::Quat{}, velocity});
     }
     CHECK(buffer.size() == 5);
     CHECK(buffer.oldestTime() == 100.0 && buffer.newestTime() == 110.0);
@@ -161,30 +164,30 @@ CY_TEST(Interpolation_IsExactInLargeWorldCoordinates) {
     for (const double tick : {100.0, 100.5, 102.25, 105.0, 108.999, 110.0}) {
         const InterpolatedTransform s = buffer.sample(tick);
         CHECK(s.valid && !s.extrapolated && !s.clamped);
-        CHECK_MSG(distance(s.position, at(tick)) < 1e-8, std::to_string(distance(s.position, at(tick))));
+        CHECK_MSG(distance(s.position, at(tick)) < 1e-6, std::to_string(distance(s.position, at(tick))));
     }
-    // A float could not even represent these positions: its step at 10^7 is one metre.
+    // A float could not even represent these positions: its step at 10^9 cm is 64 cm.
     CHECK(static_cast<double>(static_cast<float>(at(102.25).x)) != at(102.25).x);
 
     // Late snapshot: extrapolated along the velocity, but only for maxExtrapolation (6 ticks).
     const InterpolatedTransform ahead = buffer.sample(113.0);
     CHECK(ahead.valid && ahead.extrapolated && !ahead.clamped);
-    CHECK(distance(ahead.position, at(113.0)) < 1e-6);
+    CHECK(distance(ahead.position, at(113.0)) < 1e-4);
     const InterpolatedTransform tooFar = buffer.sample(200.0);
     CHECK(tooFar.extrapolated && tooFar.clamped);
-    CHECK(distance(tooFar.position, at(116.0)) < 1e-6);
+    CHECK(distance(tooFar.position, at(116.0)) < 1e-4);
     const InterpolatedTransform early = buffer.sample(50.0);
     CHECK(early.valid && early.clamped && early.position == at(100.0));
     CHECK(!InterpolationBuffer{}.sample(1.0).valid);
 
     // Rotations follow the shortest arc and stay normalised.
     InterpolationBuffer spin;
-    const float h = std::sqrt(0.5f);
-    spin.push({0.0, {}, Quat{0, 0, 0, 1}, {}});
-    spin.push({10.0, {}, Quat{0, -h, 0, -h}, {}}); // 90 degrees about Y, written with the opposite sign
-    const Quat mid = spin.sample(5.0).rotation;
-    CHECK(std::abs(mid.x * mid.x + mid.y * mid.y + mid.z * mid.z + mid.w * mid.w - 1.0f) < 1e-5f);
-    CHECK(std::abs(std::abs(mid.y) - std::sin(3.14159265f / 8.0f)) < 1e-3f); // 45 degrees
+    const float h = cyskalyr::sqrt(0.5f);
+    spin.push({0.0, {}, cyskalyr::Quat{0, 0, 0, 1}, {}});
+    spin.push({10.0, {}, cyskalyr::Quat{0, 0, -h, -h}, {}}); // 90 degrees about Z (up), written with the opposite sign
+    const cyskalyr::Quat mid = spin.sample(5.0).rotation;
+    CHECK(cyskalyr::abs(mid.x * mid.x + mid.y * mid.y + mid.z * mid.z + mid.w * mid.w - 1.0f) < 1e-5f);
+    CHECK(cyskalyr::abs(cyskalyr::abs(mid.z) - cyskalyr::sin(3.14159265f / 8.0f)) < 1e-3f); // 45 degrees
     CHECK(InterpolationBuffer::recommendedDelay(1.0, 1.5) == 3.5);
 }
 
@@ -195,42 +198,42 @@ CY_TEST(Rewind_RaycastsThePastAndBoundsTheRewind) {
     const NetEntityId runner = NetEntityId::make(1, 1);
     const NetEntityId wall = NetEntityId::make(1, 2);
     const NetEntityId shooter = NetEntityId::make(1, 3);
-    const WorldPos origin{1.0e7, 0.0, 1.0e7};
+    const cyskalyr::DVec3 origin{1.0e9, 1.0e9, 0.0};
     for (int tick = 0; tick <= 100; ++tick) {
-        history.record(tick, runner, origin + Vec3d{0.2 * tick, 0.0, 50.0}, 0.5); // crosses the line of fire
-        history.record(tick, wall, origin + Vec3d{9.6, 0.0, 80.0}, 2.0);          // static, behind, on the same line
-        history.record(tick, shooter, origin, 0.5);
+        history.record(tick, runner, origin + cyskalyr::DVec3{20.0 * tick, 5'000.0, 0.0}, 50.0); // crosses the line of fire
+        history.record(tick, wall, origin + cyskalyr::DVec3{960.0, 8'000.0, 0.0}, 200.0);        // static, behind, on the same line
+        history.record(tick, shooter, origin, 50.0);
     }
     CHECK(history.entityCount() == 3);
 
-    // At tick 30 the runner was at x = +6: a shot along that line hits it, and it shields the wall.
-    const Vec3d aim{6.0, 0.0, 50.0};
-    const auto past = history.raycast(origin, aim, 500.0, 30.0, shooter);
+    // At tick 30 the runner was at x = +600 cm: a shot along that line hits it, and it shields the wall.
+    const cyskalyr::DVec3 aim{600.0, 5'000.0, 0.0};
+    const auto past = history.raycast(origin, aim, 50'000.0, 30.0, shooter);
     REQUIRE(past.has_value());
     CHECK(past->entity == runner);
-    CHECK(distance(past->entityPosition, origin + Vec3d{6.0, 0.0, 50.0}) < 1e-9);
-    CHECK(std::abs(past->distance - (length(aim) - 0.5)) < 1e-6);
+    CHECK(distance(past->entityPosition, origin + cyskalyr::DVec3{600.0, 5'000.0, 0.0}) < 1e-7);
+    CHECK(cyskalyr::abs(past->distance - (length(aim) - 50.0)) < 1e-4);
     // Now (tick 100) the runner is 14 m further: the same shot passes behind it and hits the wall.
-    const auto present = history.raycast(origin, aim, 500.0, 100.0, shooter);
+    const auto present = history.raycast(origin, aim, 50'000.0, 100.0, shooter);
     REQUIRE(present.has_value());
     CHECK(present->entity == wall);
     // Between two recorded ticks the position is interpolated.
     const auto between = history.positionAt(runner, 30.5);
     REQUIRE(between.has_value());
-    CHECK(std::abs(between->x - (origin.x + 6.1)) < 1e-8);
+    CHECK(cyskalyr::abs(between->x - (origin.x + 610.0)) < 1e-6);
 
-    CHECK(!history.raycast(origin, {0.0, 0.0, -1.0}, 500.0, 30.0, shooter).has_value()); // nothing behind
-    CHECK(!history.raycast(origin, aim, 10.0, 30.0, shooter).has_value());                // out of range
-    CHECK(!history.raycast(origin, {0.0, 0.0, 0.0}, 500.0, 30.0, shooter).has_value());   // no direction
-    CHECK(history.raycast(origin, aim, 500.0, 30.0).value().entity == shooter);           // not ignored: self hit
+    CHECK(!history.raycast(origin, {0.0, -1.0, 0.0}, 50'000.0, 30.0, shooter).has_value()); // nothing behind
+    CHECK(!history.raycast(origin, aim, 1'000.0, 30.0, shooter).has_value());                // out of range
+    CHECK(!history.raycast(origin, {0.0, 0.0, 0.0}, 50'000.0, 30.0, shooter).has_value());   // no direction
+    CHECK(history.raycast(origin, aim, 50'000.0, 30.0).value().entity == shooter);           // not ignored: self hit
 
     // Anti-cheat: a client may not claim a world older than maxRewind, nor one from the future.
     CHECK(history.clampTime(10.0, 100.0) == 70.0);
     CHECK(history.clampTime(95.0, 100.0) == 95.0);
     CHECK(history.clampTime(500.0, 100.0) == 100.0);
     history.prune(100.0);
-    CHECK(distance(*history.positionAt(runner, 70.0), origin + Vec3d{14.0, 0.0, 50.0}) < 1e-9); // still reachable
-    CHECK(distance(*history.positionAt(runner, 0.0), origin + Vec3d{14.0, 0.0, 50.0}) < 1e-9);  // older: clamped
+    CHECK(distance(*history.positionAt(runner, 70.0), origin + cyskalyr::DVec3{1'400.0, 5'000.0, 0.0}) < 1e-7); // still reachable
+    CHECK(distance(*history.positionAt(runner, 0.0), origin + cyskalyr::DVec3{1'400.0, 5'000.0, 0.0}) < 1e-7);  // older: clamped
     history.forget(runner);
     CHECK(!history.positionAt(runner, 80.0).has_value());
 }
@@ -248,11 +251,11 @@ constexpr double kInterpolationDelayTicks = 12.0; // 200 ms
 constexpr int kShotCount = 6;
 
 struct ShotSeen { // what the client saw when it fired
-    WorldPos targetPosition;
+    cyskalyr::DVec3 targetPosition;
     double renderTick;
 };
 struct ShotJudged { // what the server concluded
-    WorldPos rewoundTarget;
+    cyskalyr::DVec3 rewoundTarget;
     bool hitWithRewind;
     bool hitWithoutRewind;
     double rewindTicks;
@@ -275,7 +278,7 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
     EntityWorld &world = server.world();
     REQUIRE(server.listen(serverEnd.listenSpec()).ok());
 
-    const WorldPos arena{1.0e7, 0.0, 1.0e7};
+    const cyskalyr::DVec3 arena{1.0e9, 1.0e9, 0.0}; // centimetres: 10^7 m out on both ground axes
     const double dt = 1.0 / 60.0;
 
     // --- Server side: the authoritative mover, the moving target, the rewind history ------------------
@@ -306,10 +309,10 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
     EntityData targetData;
     targetData.typeId = kTypeTarget;
     targetData.authority = config.nodeId;
-    const WorldPos targetBase = arena + Vec3d{-30.0, 0.0, 40.0};
-    const Vec3d targetVelocity{12.0, 0.0, 0.0}; // 12 m/s across the line of fire
+    const cyskalyr::DVec3 targetBase = arena + cyskalyr::DVec3{-3'000.0, 4'000.0, 0.0};
+    const cyskalyr::DVec3 targetVelocity{1'200.0, 0.0, 0.0}; // 1'200 cm/s (12 m/s) across the line of fire
     targetData.state.position = targetBase;
-    targetData.state.velocity = {12.0f, 0.0f, 0.0f};
+    targetData.state.velocity = {1'200.0f, 0.0f, 0.0f};
     const NetEntityId target = world.spawn(targetData).id;
     Tick targetStartTick = 0;
 
@@ -317,10 +320,10 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
     std::map<std::uint32_t, ShotJudged> judged;
     REQUIRE(server.rpc().bind(RpcKind::Server, kRpcFire, [&](const RpcContext &, ByteReader &args) {
         const std::uint32_t shot = args.u32();
-        const WorldPos origin = args.vec3d();
-        const Vec3d direction = args.vec3d();
+        const cyskalyr::DVec3 origin = args.vec3d();
+        const cyskalyr::DVec3 direction = args.vec3d();
         const double renderTick = args.f64();
-        if (!args.ok() || !std::isfinite(renderTick)) {
+        if (!args.ok() || !cyskalyr::isFinite(renderTick)) {
             return Status{ErrorCode::Malformed};
         }
         if (judged.count(shot) != 0) {
@@ -328,10 +331,10 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
         }
         const double nowTick = static_cast<double>(server.core().tick() - 1); // newest recorded tick
         const double evaluatedAt = history.clampTime(renderTick, nowTick);
-        const auto rewound = history.raycast(origin, direction, 2000.0, evaluatedAt, avatar);
-        const auto present = history.raycast(origin, direction, 2000.0, nowTick, avatar);
+        const auto rewound = history.raycast(origin, direction, 200'000.0, evaluatedAt, avatar);
+        const auto present = history.raycast(origin, direction, 200'000.0, nowTick, avatar);
         ShotJudged result{};
-        result.rewoundTarget = history.positionAt(target, evaluatedAt).value_or(WorldPos{});
+        result.rewoundTarget = history.positionAt(target, evaluatedAt).value_or(cyskalyr::DVec3{});
         result.hitWithRewind = rewound.has_value() && rewound->entity == target;
         result.hitWithoutRewind = present.has_value() && present->entity == target;
         result.rewindTicks = nowTick - evaluatedAt;
@@ -350,17 +353,17 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
         if (avatar.valid() && impulsesApplied < impulsesRequested) {
             // Forced divergence: a knock-back the client has no way to predict.
             ++impulsesApplied;
-            serverSim.velocity.x += 9.0;
-            serverSim.velocity.z -= 4.0;
-            serverSim.position.y += 1.25;
+            serverSim.velocity.x += 900.0;
+            serverSim.velocity.y -= 400.0;
+            serverSim.position.z += 125.0;
             world.mutate(avatar, [&](EntityData &d) {
                 d.state.position = serverSim.position;
                 d.state.payload = serverSim.saved();
             });
         }
-        history.record(static_cast<double>(tick), target, world.find(target)->data.state.position, 0.5);
+        history.record(static_cast<double>(tick), target, world.find(target)->data.state.position, 50.0);
         if (const NetEntity *self = world.find(avatar)) {
-            history.record(static_cast<double>(tick), avatar, self->data.state.position, 0.5);
+            history.record(static_cast<double>(tick), avatar, self->data.state.position, 50.0);
         }
         history.prune(static_cast<double>(tick));
     };
@@ -391,7 +394,7 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
             prediction->reset(replica.data.lastInputTick);
             return;
         }
-        const WorldPos before = clientSim.position;
+        const cyskalyr::DVec3 before = clientSim.position;
         const ReconcileResult r = prediction->reconcile(replica.data.lastInputTick, replica.data.state.payload);
         if (r.corrected) {
             worstCorrection = std::max(worstCorrection, distance(before, clientSim.position));
@@ -484,7 +487,7 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
     cytest::pumpFor(300, step);
 
     const PredictionStats &stats = prediction->stats();
-    std::printf("    %u inputs, %llu reconciliations, %llu corrections (%llu inputs replayed), worst snap %.2f m\n",
+    std::printf("    %u inputs, %llu reconciliations, %llu corrections (%llu inputs replayed), worst snap %.2f cm\n",
                 inputTick, static_cast<unsigned long long>(stats.reconciled),
                 static_cast<unsigned long long>(stats.corrections),
                 static_cast<unsigned long long>(stats.replayedInputs), worstCorrection);
@@ -494,15 +497,15 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
     // Exact reconciliation without oscillation: one correction per divergence, and never another.
     CHECK_MSG(stats.corrections == 3, std::to_string(stats.corrections));
     CHECK(stats.replayedInputs >= 3 * 5); // each rollback replayed the inputs in flight (150 ms and more)
-    CHECK(worstCorrection > 0.1);
+    CHECK(worstCorrection > 10.0);
     CHECK(stats.refused == 0);
     // The predicted state is bit for bit the authoritative one.
     CHECK(clientSim.saved() == serverSim.saved());
     const Replica *mine = core.find(myAvatar);
     REQUIRE(mine != nullptr);
     CHECK(mine->data.state.payload == serverSim.saved());
-    CHECK(clientSim.position.y == 3.75);
-    CHECK(std::abs(clientSim.position.x) > 9.9e6); // all of it ten thousand kilometres from the origin
+    CHECK(clientSim.position.z == 375.0);
+    CHECK(cyskalyr::abs(clientSim.position.x) > 9.9e8); // all of it ten thousand kilometres from the origin
 
     // --- Lag compensation --------------------------------------------------------------------------
     CHECK(static_cast<int>(seen.size()) == kShotCount);
@@ -517,12 +520,12 @@ CY_NET_TEST(Prediction_ReconcilesForcedDivergence_And_RewindHitsWhatTheClientSaw
         minRewind = std::min(minRewind, verdict.rewindTicks);
         maxRewind = std::max(maxRewind, verdict.rewindTicks);
         // The server rewound the target to exactly where the client saw it, and the shot hits...
-        CHECK_MSG(miss < 1e-6, std::to_string(miss));
+        CHECK_MSG(miss < 1e-4, std::to_string(miss));
         CHECK(verdict.hitWithRewind);
         // ...whereas judged against the present, the target has moved metres away: a miss.
         CHECK(!verdict.hitWithoutRewind);
     }
-    std::printf("    %zu shots judged: rewind %.1f..%.1f ticks, target rewound within %.2e m of what the client saw "
+    std::printf("    %zu shots judged: rewind %.1f..%.1f ticks, target rewound within %.2e cm of what the client saw "
                 "(%d aim frames skipped)\n",
                 judged.size(), minRewind, maxRewind, worstMiss, extrapolatedSkips);
     CHECK(minRewind > 12.0 && maxRewind < 30.0); // interpolation delay + latency, inside the 500 ms window

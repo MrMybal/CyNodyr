@@ -172,7 +172,7 @@ Status ReplicationLayer::callNode(NodeId node, RpcId id, std::span<const std::ui
 // Zones
 // ---------------------------------------------------------------------------------------------------
 
-Result<ZoneId> ReplicationLayer::addZone(const Aabb3d &bounds, NodeId node) {
+Result<ZoneId> ReplicationLayer::addZone(const cyskalyr::DAabb &bounds, NodeId node) {
     auto added = zones_.addZone(bounds, node);
     if (added) {
         publishZones();

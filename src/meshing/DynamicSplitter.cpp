@@ -6,7 +6,7 @@
 namespace cynodyr {
 
 namespace {
-[[nodiscard]] double axisOf(const Vec3d &v, int axis) noexcept { return axis == 0 ? v.x : (axis == 1 ? v.y : v.z); }
+[[nodiscard]] double axisOf(const cyskalyr::DVec3 &v, int axis) noexcept { return axis == 0 ? v.x : (axis == 1 ? v.y : v.z); }
 } // namespace
 
 void DynamicSplitter::reportLoad(NodeId node, const NodeLoad &load) { loads_[node] = load; }
@@ -21,7 +21,7 @@ const NodeLoad *DynamicSplitter::loadOf(NodeId node) const {
     return it == loads_.end() ? nullptr : &it->second;
 }
 
-bool DynamicSplitter::medianCut(const Aabb3d &bounds, std::vector<WorldPos> &positions, double minExtent, int &axis,
+bool DynamicSplitter::medianCut(const cyskalyr::DAabb &bounds, std::vector<cyskalyr::DVec3> &positions, double minExtent, int &axis,
                                 double &coordinate) {
     if (positions.size() < 2) {
         return false;
@@ -31,7 +31,7 @@ bool DynamicSplitter::medianCut(const Aabb3d &bounds, std::vector<WorldPos> &pos
     for (int a = 0; a < 3; ++a) {
         double lo = axisOf(positions.front(), a);
         double hi = lo;
-        for (const WorldPos &p : positions) {
+        for (const cyskalyr::DVec3 &p : positions) {
             lo = std::min(lo, axisOf(p, a));
             hi = std::max(hi, axisOf(p, a));
         }
@@ -45,7 +45,7 @@ bool DynamicSplitter::medianCut(const Aabb3d &bounds, std::vector<WorldPos> &pos
         }
         const std::size_t mid = positions.size() / 2;
         std::nth_element(positions.begin(), positions.begin() + static_cast<std::ptrdiff_t>(mid), positions.end(),
-                         [&](const WorldPos &a, const WorldPos &b) { return axisOf(a, candidate) < axisOf(b, candidate); });
+                         [&](const cyskalyr::DVec3 &a, const cyskalyr::DVec3 &b) { return axisOf(a, candidate) < axisOf(b, candidate); });
         const double upper = axisOf(positions[mid], candidate);
         double lower = axisOf(positions.front(), candidate);
         for (std::size_t i = 0; i < mid; ++i) {
@@ -53,8 +53,8 @@ bool DynamicSplitter::medianCut(const Aabb3d &bounds, std::vector<WorldPos> &pos
         }
         // Between the two middle entities: half of them end up on each side.
         double cut = (lower + upper) * 0.5;
-        const double lo = axisOf(bounds.min, candidate) + minExtent;
-        const double hi = axisOf(bounds.max, candidate) - minExtent;
+        const double lo = axisOf(bounds.lower, candidate) + minExtent;
+        const double hi = axisOf(bounds.upper, candidate) - minExtent;
         if (lo > hi) {
             continue; // the zone is too thin along this axis
         }
@@ -104,12 +104,12 @@ SplitDecision DynamicSplitter::evaluate(TimeUs now, const ZoneDirectory &zones, 
     if (worst != kInvalidNode && !cooling && !idleNodes.empty()) {
         // Its most populated zone.
         ZoneId busiest = kInvalidZone;
-        std::vector<WorldPos> busiestPositions;
+        std::vector<cyskalyr::DVec3> busiestPositions;
         for (const ZoneId zoneId : zones.zonesOf(worst)) {
             const Zone *zone = zones.find(zoneId);
-            std::vector<WorldPos> positions;
+            std::vector<cyskalyr::DVec3> positions;
             for (const auto &[id, entity] : world.entities()) {
-                if (entity.data.authority == worst && zone->bounds.contains(entity.data.state.position)) {
+                if (entity.data.authority == worst && cyskalyr::containsHalfOpen(zone->bounds, entity.data.state.position)) {
                     positions.push_back(entity.data.state.position);
                 }
             }
