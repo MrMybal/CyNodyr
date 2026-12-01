@@ -1,6 +1,6 @@
 # CyNodyr — validation
 
-What is tested, how to run it, and a reference run. CyNodyr 0.2.1 (on CySkalyr 0.10.0), 2026-12-01.
+What is tested, how to run it, and a reference run. CyNodyr 0.2.2 (on CySkalyr 0.10.0), 2026-12-01.
 The measurement table is the 0.2.0 reference run on CySkalyr 0.8.0 (see the 0.2.1 section).
 Positions are in centimetres (+Z up) since 0.2.0; the figures below give metres where it helps.
 
@@ -142,6 +142,23 @@ so that the installed package says which CySkalyr it was validated against.
   because of the load; they were not taken as a new reference.
 - Prefixes reinstalled from scratch: `build/install` emptied, then installed and checked by
   `tests/package` (`CyNodyr 0.2.1 on CyTransport: entity replicated`).
+
+## CyTransport installed with CyNodyr (0.2.2)
+
+The 0.2.1 prefix could not be found by a consumer: `CyNodyrConfig.cmake` asks for CyTransport,
+which was only in its own checkout (`<cytransport-prefix>`, outside the Cyngine
+tree). `tests/package` did not see it because `validate.py` handed it that CyTransport prefix
+too. CyTransport cannot leave the requirements: CyNodyr's public headers use
+`cytransport::ITransportBackend`, `LinkMetrics`, `StreamPriority`, `TransportError` and `PeerId`.
+
+- `build.py --install` builds CyTransport from its source checkout (0.1.1, commit a685a9d) into
+  `build/deps/cytransport` with Loopback, Udp and Channels, installs it into CyNodyr's prefix, and
+  builds CyNodyr against that copy (`CyTransport_DIR` passed explicitly).
+- `CyNodyrConfig.cmake` looks for CyTransport in its own prefix after the consumer's paths.
+- `tests/package` is configured from scratch with CyNodyr's prefix and the CySkalyr and CySokl
+  prefixes only, without the package registries, and `validate.py` fails unless the CyTransport
+  it found is the one in CyNodyr's prefix.
+- A consumer outside the repository, given only those three prefixes, found the package and ran.
 
 ## Defects found and fixed during validation
 

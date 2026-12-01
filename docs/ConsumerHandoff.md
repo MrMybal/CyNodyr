@@ -1,7 +1,7 @@
 # CyNodyr — consumer handoff
 
 What **Cyngine**, **CyOrbe**, **Cyphys**, **CyPylor** and **CyKive** can rely on, what each has to
-provide, and what is deliberately left to them. CyNodyr 0.2.1, wire protocol revision 2, built
+provide, and what is deliberately left to them. CyNodyr 0.2.2, wire protocol revision 2, built
 against CyTransport 0.1.1 and CySkalyr 0.10.0 (CySokl 0.2.0); it requires CySkalyr 0.7 or later
 within 0.x.
 
@@ -12,6 +12,7 @@ consumer in.
 ## 1. Linking
 
 ```cmake
+# CMAKE_PREFIX_PATH: CyNodyr's prefix (it holds CyTransport too), CySkalyr's and CySokl's.
 find_package(CyNodyr CONFIG REQUIRED)       # brings CyTransport::CyTransport and CySkalyr::CySkalyr
 find_package(CyTransport CONFIG REQUIRED COMPONENTS Udp)    # the application picks a backend
 target_link_libraries(app PRIVATE CyNodyr::CyNodyr CyTransport::Udp)
@@ -19,7 +20,7 @@ target_link_libraries(app PRIVATE CyNodyr::CyNodyr CyTransport::Udp)
 
 | Target | Contents |
 | --- | --- |
-| `CyNodyr::Core` | Everything: protocol, replication, real-time, the three topologies, meshing, database. Static library, depends on `CyTransport::CyTransport` (header-only contract), `CySkalyr::CySkalyr` (public: its types are in CyNodyr's API; it brings CySokl and the `-ffp-contract=off` option) and threads. The CySkalyr and CySokl install prefixes must be in `CMAKE_PREFIX_PATH`. |
+| `CyNodyr::Core` | Everything: protocol, replication, real-time, the three topologies, meshing, database. Static library, depends on `CyTransport::CyTransport` (header-only contract), `CySkalyr::CySkalyr` (public: its types are in CyNodyr's API; it brings CySokl and the `-ffp-contract=off` option) and threads. CyTransport is installed in CyNodyr's own prefix (built from source with it, Loopback, Udp and Channels, no Tls); `CyNodyrConfig.cmake` looks there after the consumer's own paths. The CySkalyr and CySokl install prefixes must be in `CMAKE_PREFIX_PATH`. |
 | `CyNodyr::CyNodyr` | Alias of `Core`; link this one. |
 | `CyNodyr::CyKiveCodec` | **Not shipped yet.** Reserved for the CyKive bridge (§6). |
 | `CyNodyr::DbSql` | **Not shipped yet.** Reserved for SQL/Redis backends (§7). |
@@ -28,7 +29,7 @@ target_link_libraries(app PRIVATE CyNodyr::CyNodyr CyTransport::Udp)
 - C++20. No exception is thrown or required; RTTI is not used. Errors are `cynodyr::Status` /
   `cynodyr::Result<T>` (`core/Status.h`).
 - Configurations: a CyTransport install normally ships `Release` only. With MSVC, link a `Debug`
-  application against a `Debug` CyTransport install (the standard library's debug iterators make
+  application against a `Debug` CyTransport install (and a `Debug` CyNodyr) (the standard library's debug iterators make
   the two ABIs incompatible); `RelWithDebInfo` and `MinSizeRel` map to `Release` automatically.
 - CyNodyr never names a transport backend. The application creates a
   `cytransport::ITransportBackend` (Udp, Tls, Loopback) and hands it over.

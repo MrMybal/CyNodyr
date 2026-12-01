@@ -5,8 +5,9 @@
   2. run every regression test (each networked test runs on CyTransport::Loopback and on
      CyTransport::Udp, under a simulated lossy link), optionally several times to catch flakiness;
   3. run the four examples on both transports;
-  4. install into build/install;
-  5. build and run tests/package against the *installed* package only (find_package(CyNodyr));
+  4. install into build/install, with the CyTransport it was built against (built from its source);
+  5. build and run tests/package against the *installed* package only (find_package(CyNodyr)), with
+     CyNodyr's prefix and the CySkalyr and CySokl prefixes, and no other CyTransport;
   6. optionally run the measurements.
 
     python scripts/validate.py
@@ -17,12 +18,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build import ROOT, DEPENDENCIES, add_prefix_options, find_cmake, find_dependency_prefixes, prefix_path  # noqa: E402
+from build import ROOT, add_prefix_options, find_cmake, find_package_prefix, find_cytransport_source, prefix_path  # noqa: E402
+
+# Found in their own prefixes; CyTransport is built from source and installed with CyNodyr.
+SEPARATE_DEPENDENCIES = ("CySkalyr", "CySokl")
 
 EXAMPLES = ["ClientServerPredictionDemo", "P2pHostMigrationDemo", "DynamicServerMeshingDemo",
             "ServerDatabasePersistenceDemo"]
@@ -56,12 +61,18 @@ def main() -> None:
 
     cmake = find_cmake()
     ctest = str(Path(cmake).with_name("ctest.exe" if os.name == "nt" else "ctest"))
-    prefixes = find_dependency_prefixes(args)
+    prefixes = []
+    for name in SEPARATE_DEPENDENCIES:
+        prefix = find_package_prefix(name, getattr(args, f"{name.lower()}_prefix"))
+        if prefix is None:
+            sys.exit(f"{name} install not found: pass --{name.lower()}-prefix or set {name.upper()}_PREFIX")
+        prefixes.append(prefix)
+    cytransport_source = find_cytransport_source(args.cytransport_source)
     build_dir = (ROOT / args.build_dir).resolve()
 
     build = [sys.executable, str(ROOT / "scripts/build.py"), "--build-dir", args.build_dir, "--config", args.config,
-             "--install", "--prefix", args.prefix]
-    for name, prefix in zip(DEPENDENCIES, prefixes):
+             "--install", "--prefix", args.prefix, "--cytransport-source", str(cytransport_source)]
+    for name, prefix in zip(SEPARATE_DEPENDENCIES, prefixes):
         build += [f"--{name.lower()}-prefix", str(prefix)]
     if args.generator:
         build += ["--generator", args.generator]
@@ -78,12 +89,19 @@ def main() -> None:
             run([str(executable), "--udp"])
 
     package_dir = ROOT / "build/package"
+    shutil.rmtree(package_dir, ignore_errors=True)  # a cached CyTransport_DIR would hide a missing one
     configure = [cmake, "-S", str(ROOT / "tests/package"), "-B", str(package_dir),
-                 f"-DCMAKE_PREFIX_PATH={Path(args.prefix).as_posix()};{prefix_path(prefixes)}",
+                 f"-DCMAKE_PREFIX_PATH={Path(args.prefix).resolve().as_posix()};{prefix_path(prefixes)}",
+                 "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF", "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
                  f"-DCMAKE_BUILD_TYPE={args.config}"]
     if args.generator:
         configure += ["-G", args.generator]
     run(configure)
+    expected = (Path(args.prefix).resolve() / "lib/cmake/CyTransport").as_posix().lower()
+    cache = (package_dir / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
+    found = next((line.split("=", 1)[1] for line in cache.splitlines() if line.startswith("CyTransport_DIR:")), "")
+    if Path(found).resolve().as_posix().lower() != expected:
+        sys.exit(f"FAILED: tests/package found CyTransport in {found!r}, not in CyNodyr's prefix")
     run([cmake, "--build", str(package_dir), "--config", args.config])
     run([str(find_executable(package_dir, args.config, "CyNodyrPackageCheck"))])
 

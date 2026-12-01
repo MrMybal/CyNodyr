@@ -4,10 +4,13 @@ include(CMakeFindDependencyMacro)
 
 # CyNodyr::Core is written against the CyTransport contract; backends are chosen by the consumer.
 find_dependency(Threads)
-find_dependency(CyTransport CONFIG)
+# CyTransport is installed in CyNodyr's prefix; the consumer's own search paths are tried first.
+set(_cynodyr_prefix "${PACKAGE_PREFIX_DIR}")
+find_dependency(CyTransport CONFIG HINTS "${_cynodyr_prefix}")
 # CyNodyr's public types are CySkalyr's (DVec3, Quat, DAabb, SectorCoord); CySkalyr finds CySokl.
 find_dependency(CySkalyr 0.7 CONFIG)
 
+unset(_cynodyr_prefix)
 include("${CMAKE_CURRENT_LIST_DIR}/CyNodyrTargets.cmake")
 
 set(CyNodyr_CyKiveCodec_FOUND FALSE)

@@ -28,7 +28,10 @@ seules dépendances ; rien n'est téléchargé à la configuration.
 Prérequis : CMake 3.24+, un compilateur C++20 (MSVC 19.3x, GCC 11+, Clang 14+), et CyTransport,
 CySkalyr 0.7+ et CySokl 0.2 installés (`find_package(... CONFIG)`). Les scripts les trouvent par
 `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, les variables d'environnement
-`*_PREFIX` correspondantes, ou des dépôts voisins (`../<Nom>/build/install`). Ne jamais compiler
+`*_PREFIX` correspondantes, ou des dépôts voisins (`../<Nom>/build/install`). `--install` compile
+CyTransport depuis ses sources (`--cytransport-source`, `CYTRANSPORT_SOURCE`, ou `../CyTransport`,
+`../../CyTransport`) et l'installe dans le préfixe de CyNodyr : un CyNodyr installé n'a besoin que
+de ce préfixe et de ceux de CySkalyr et CySokl. Ne jamais compiler
 avec `-ffast-math`, `/fp:fast` ou `-march=native` : les résultats de CyNodyr doivent être les mêmes
 d'une machine à l'autre.
 

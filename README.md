@@ -28,7 +28,10 @@ dependencies; nothing is downloaded at configure time.
 Requirements: CMake 3.24+, a C++20 compiler (MSVC 19.3x, GCC 11+, Clang 14+), and installed
 CyTransport, CySkalyr 0.7+ and CySokl 0.2 (`find_package(... CONFIG)`). The scripts find them
 through `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, the matching
-`*_PREFIX` environment variables, or sibling checkouts (`../<Name>/build/install`). Never build
+`*_PREFIX` environment variables, or sibling checkouts (`../<Name>/build/install`). `--install`
+builds CyTransport from its source checkout (`--cytransport-source`, `CYTRANSPORT_SOURCE`, or
+`../CyTransport`, `../../CyTransport`) and installs it into CyNodyr's prefix: an installed CyNodyr
+needs only that prefix plus the CySkalyr and CySokl ones. Never build
 with `-ffast-math`, `/fp:fast` or `-march=native`: CyNodyr's results must match across machines.
 
 ```sh

@@ -4,6 +4,15 @@ The version is defined in `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) and 
 `include/cynodyr/core/Version.h`. The wire protocol has its own revision, `kWireProtocolVersion`:
 two endpoints must agree on it to open a session.
 
+## 0.2.2 — 2026-12-01
+
+Wire protocol revision 2, unchanged; no library source change. **Packaging fix**: the installed
+0.2.1 could not be found, because `find_dependency(CyTransport)` had no CyTransport in any prefix
+a consumer is given. CyTransport (0.1.1, built from its source with Loopback, Udp and Channels) is
+now installed in CyNodyr's prefix by `build.py --install`, and CyNodyr is built against that copy.
+`CyNodyrConfig.cmake` looks for it there after the consumer's own paths. The package check no
+longer receives a separate CyTransport prefix and verifies where CyTransport came from.
+
 ## 0.2.1 — 2026-12-01
 
 Wire protocol revision 2, unchanged. Rebuilt and validated against CySkalyr 0.10.0 (commit

@@ -9,6 +9,12 @@
 The dependencies are never downloaded: each installed package is found through its --<name>-prefix
 option, its <NAME>_PREFIX environment variable, or a sibling checkout (../<Name> or ../../<Name>,
 build/install). CyTransport, CySkalyr and CySokl (which CySkalyr's package finds itself).
+
+With --install, CyTransport is installed with CyNodyr: it is built from its source checkout
+(--cytransport-source, CYTRANSPORT_SOURCE, or ../CyTransport, ../../CyTransport) into
+<build-dir>/../deps/cytransport, installed into --prefix, and CyNodyr is built against that copy.
+CyNodyr's public API is written on CyTransport's, so an installed CyNodyr needs it; CySkalyr and
+CySokl stay in their own prefixes.
 """
 
 from __future__ import annotations
@@ -57,6 +63,41 @@ def find_cytransport(explicit: str | None) -> Path | None:
 def add_prefix_options(parser: argparse.ArgumentParser) -> None:
     for name in DEPENDENCIES:
         parser.add_argument(f"--{name.lower()}-prefix", default=None)
+    parser.add_argument("--cytransport-source", default=None,
+                        help="CyTransport checkout built and installed with CyNodyr by --install")
+
+
+def find_cytransport_source(explicit: str | None) -> Path:
+    candidates = [explicit, os.environ.get("CYTRANSPORT_SOURCE"), ROOT.parent / "CyTransport",
+                  ROOT.parent.parent / "CyTransport"]
+    for candidate in candidates:
+        if candidate and "project(CyTransport" in _read(Path(candidate) / "CMakeLists.txt"):
+            return Path(candidate).resolve()
+    sys.exit("CyTransport source not found: pass --cytransport-source or set CYTRANSPORT_SOURCE")
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+
+
+def install_cytransport(cmake: str, source: Path, build_dir: Path, prefix: Path, config: str,
+                        generator: str | None) -> Path:
+    """Builds CyTransport from `source` and installs it into `prefix`; returns that prefix."""
+    revision = subprocess.run(["git", "-C", str(source), "describe", "--always", "--dirty"],
+                              capture_output=True, text=True, check=False).stdout.strip() or "unknown"
+    print(f"--- CyTransport from {source} at {revision}, installed into {prefix}", flush=True)
+    configure = [cmake, "-S", str(source), "-B", str(build_dir),
+                 f"-DCMAKE_BUILD_TYPE={config}",
+                 f"-DCMAKE_INSTALL_PREFIX={prefix.as_posix()}",
+                 "-DCYTRANSPORT_INSTALL=ON", "-DCYTRANSPORT_BUILD_LOOPBACK=ON", "-DCYTRANSPORT_BUILD_UDP=ON",
+                 "-DCYTRANSPORT_BUILD_CHANNELS=ON", "-DCYTRANSPORT_BUILD_TLS=OFF",
+                 "-DCYTRANSPORT_BUILD_TESTS=OFF", "-DCYTRANSPORT_BUILD_EXAMPLES=OFF"]
+    if generator:
+        configure += ["-G", generator]
+    run(configure)
+    run([cmake, "--build", str(build_dir), "--config", config, "--parallel"])
+    run([cmake, "--install", str(build_dir), "--config", config, "--prefix", str(prefix)])
+    return prefix
 
 
 def find_dependency_prefixes(args: argparse.Namespace) -> list[Path]:
@@ -97,11 +138,19 @@ def main() -> None:
     args = parser.parse_args()
 
     cmake = find_cmake()
+    if args.install:
+        # The installed CyNodyr carries the CyTransport it was built and tested against.
+        install_cytransport(cmake, find_cytransport_source(args.cytransport_source),
+                            (ROOT / args.build_dir).resolve().parent / "deps/cytransport", Path(args.prefix).resolve(),
+                            args.config, args.generator)
+        args.cytransport_prefix = str(Path(args.prefix).resolve())
     prefixes = find_dependency_prefixes(args)
 
     extras = "OFF" if args.libs_only else "ON"
     configure = [cmake, "-S", str(ROOT), "-B", args.build_dir,
                  f"-DCMAKE_PREFIX_PATH={prefix_path(prefixes)}",
+                 # Explicit, so that a build directory configured earlier does not keep another copy.
+                 f"-DCyTransport_DIR={(prefixes[0] / 'lib/cmake/CyTransport').as_posix()}",
                  f"-DCMAKE_BUILD_TYPE={args.config}",
                  f"-DCMAKE_INSTALL_PREFIX={Path(args.prefix).as_posix()}",
                  f"-DCYNODYR_BUILD_TESTS={extras}",
