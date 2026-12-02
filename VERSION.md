@@ -4,6 +4,19 @@ The version is defined in `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) and 
 `include/cynodyr/core/Version.h`. The wire protocol has its own revision, `kWireProtocolVersion`:
 two endpoints must agree on it to open a session.
 
+## Distribution and current limits
+
+Version 0.2.2 is distributed as source. Windows x64 / MSVC is the validated target. The
+[bilingual local manual](Documentation/Documentation.html#/en/overview) uses CyDoc 0.2.0;
+its version is independent of the C++ library and wire revision.
+
+An intermittent P2P election failure under substantial CPU load remains unresolved: more than
+one survivor can report itself as host. A mesh has one replication layer with no layer failover;
+SimNode recovery requires application-driven orphan adoption and lease reacquisition. Entity
+updates are not fragmented. CyKive and SQL/Redis bridges are not shipped. Linux, macOS, Android
+and TLS are unvalidated for this release. See the [limitations](Documentation/Documentation.html#/en/troubleshooting/limits)
+and [issue tracker](https://github.com/MrMybal/CyNodyr/issues). No numbered bug list is maintained here.
+
 ## 0.2.2 — 2026-12-01
 
 Wire protocol revision 2, unchanged; no library source change. **Packaging fix**: the installed

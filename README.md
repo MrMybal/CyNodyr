@@ -1,4 +1,23 @@
-# CyNodyr
+<table width="100%">
+  <tr>
+    <td width="300" align="left" valign="top">
+      <a href="Documentation/Documentation.html#/en/overview">Manual (local HTML)</a><br>
+      <a href="https://github.com/MrMybal/CyNodyr">GitHub</a><br><br>
+      <sub>README</sub><br>
+      <a href="README.md">English</a> · <a href="README.fr.md">Français</a>
+    </td>
+    <td width="400" align="center" valign="middle">
+      <strong>CyNodyr</strong><br><sub>C++20 · Cyngine</sub>
+    </td>
+    <td width="300" align="right" valign="top">
+      <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.2</strong></a><br><strong>Source distribution</strong></p>
+      <p><sub>Windows x64 validated</sub></p>
+    </td>
+  </tr>
+</table>
+
+<h1 align="center">CyNodyr</h1>
 
 **The game networking engine of Cyngine**: client–server, peer-to-peer with host migration, and
 static or dynamic server meshing, with real-time netcode and an asynchronous server database layer.
@@ -10,7 +29,10 @@ CyNodyr opens no socket. It is written against the **CyTransport** contract and 
 forward, +Y right, +Z up, 1 unit = 1 cm. CyTransport and CySkalyr (with CySokl) are its only
 dependencies; nothing is downloaded at configure time.
 
-*Lire en français : [README.fr.md](README.fr.md).*
+> **CyNodyr 0.2.2 · Source distribution**
+>
+> See the [version notes](VERSION.md) and [known limitations](Documentation/Documentation.html#/en/troubleshooting/limits).
+> The intermittent P2P election issue under CPU load remains unresolved.
 
 ## What is in it
 
@@ -23,9 +45,21 @@ dependencies; nothing is downloaded at configure time.
 | **Server meshing** | `ZoneDirectory`, ghost entities at zone borders, two-phase `AuthorityHandoff` that never disconnects a client, `DynamicSplitter` that splits and merges zones under load. |
 | **Server database** | `AsyncDbService` (nothing blocks a tick; write-behind with dirty coalescing), compare-and-set against item duplication, atomic `batchTransaction`, `DistributedLease` against split-brain, and two built-in backends: `InMemoryDb` (fault injection) and `WalFileDb` (crash-safe write-ahead log, XXH64). |
 
-## Build
+---
 
-Requirements: CMake 3.24+, a C++20 compiler (MSVC 19.3x, GCC 11+, Clang 14+), and installed
+## Installation
+
+Build from source, then install the CMake package. Windows x64 / MSVC is the validated target;
+Linux, macOS, Android and TLS have not been validated for this release.
+
+```sh
+git clone https://github.com/MrMybal/CyNodyr.git
+cd CyNodyr
+```
+
+## Build and required libraries
+
+Requirements: Python 3.10+ for the scripts, CMake 3.24+, a C++20 compiler (MSVC 19.3x, GCC 11+, Clang 14+), and installed
 CyTransport, CySkalyr 0.7+ and CySokl 0.2 (`find_package(... CONFIG)`). The scripts find them
 through `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, the matching
 `*_PREFIX` environment variables, or sibling checkouts (`../<Name>/build/install`). `--install`
@@ -84,30 +118,59 @@ server->core().callbacks.onClientJoined = [&](const PeerId &peer, NodeId node) {
     avatar.authority = server->core().config().nodeId;
     server->core().setViewEntity(peer, server->world().spawn(avatar).id);
 };
-for (;;) {                                                   // 60 Hz
-    server->tick(monotonicNowUs(), [&](Tick) { /* simulate: world().mutate(...) */ });
-}
+// Call once per fixed 60 Hz step; catch up after a stall.
+server->tick(monotonicNowUs(), [&](Tick) { /* simulate: world().mutate(...) */ });
 ```
 
 `examples/` holds four runnable programs (add `--udp` to use real sockets on 127.0.0.1):
 `ClientServerPredictionDemo`, `P2pHostMigrationDemo`, `DynamicServerMeshingDemo`,
 `ServerDatabasePersistenceDemo`.
 
-## Documentation
-
-| | |
-| --- | --- |
-| [docs/Architecture.md](docs/Architecture.md) | Layers, threading model, identities. |
-| [docs/WireProtocolOnCyTransport.md](docs/WireProtocolOnCyTransport.md) | Datagram channels, streams, packet formats. |
-| [docs/InterestManagementLwc.md](docs/InterestManagementLwc.md) | Relevance, adaptive rates, bandwidth budget. |
-| [docs/PredictionRollbackAndRewind.md](docs/PredictionRollbackAndRewind.md) | Prediction, reconciliation, interpolation, lag compensation. |
-| [docs/P2pAndHostMigration.md](docs/P2pAndHostMigration.md) | Listen-server, entity authority, host migration. |
-| [docs/ServerMeshing.md](docs/ServerMeshing.md) | ReplicationLayer, SimNodes, ghosts, handoff, split/merge. |
-| [docs/ServerDatabasePersistence.md](docs/ServerDatabasePersistence.md) | Async database, CAS, transactions, leases, WAL. |
-| [docs/ConsumerHandoff.md](docs/ConsumerHandoff.md) | The contract for Cyngine, CyOrbe, Cyphys, CyPylor and CyKive. |
-| [docs/Validation.md](docs/Validation.md) | What is tested, how, and a reference run. |
-| [docs/ExecutionPlan.md](docs/ExecutionPlan.md) | The original specification (French). |
+---
 
 ## License
 
 MIT — Copyright © 2026 MrMybal CyberAlien. See [LICENSE](LICENSE).
+
+| Library · source | License · terms | Use / scope |
+| --- | --- | --- |
+| [CyTransport](https://github.com/MrMybal/CyTransport) | [MIT](https://github.com/MrMybal/CyTransport/blob/main/LICENSE) | C++ transport dependency; the application selects the backend. Installed alongside CyNodyr by the helper. |
+| [CySkalyr](https://github.com/MrMybal/CySkalyr) | [MIT](https://github.com/MrMybal/CySkalyr/blob/main/LICENSE) | Public deterministic maths; requires CySokl. |
+| [CySokl](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Foundation dependency of CySkalyr. |
+| [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](https://github.com/MrMybal/CyDoc/blob/main/LICENSE) | Offline documentation reader; separate from the C++ library. |
+| [OpenSSL 3](https://github.com/openssl/openssl) | [Apache-2.0](THIRD_PARTY_NOTICES.md) | Only when the application enables CyTransport TLS; disabled by the install helper. |
+| Marked · PrismJS · esbuild | [MIT notices](THIRD_PARTY_NOTICES.md) | Documentation generation and compiled content; no C++ runtime dependency. |
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full texts and dependency scopes.
+When enabling TLS, preserve the notices of the actual OpenSSL distribution as well.
+
+## Documentation and references
+
+Download the repository and open [Documentation/Documentation.html](Documentation/Documentation.html#/en/overview)
+in a browser. Keep the entire `Documentation/` directory together. The manual uses **CyDoc 0.2.0**, works
+from local files and includes complete English and French editions. GitHub's file viewer shows the HTML
+source; a local copy opens the actual reader.
+
+| Guide | Purpose |
+| --- | --- |
+| [Build and installation](Documentation/Documentation.html#/en/quickstart) | Requirements, package prefixes, installation and demonstrations. |
+| [Client-server](Documentation/Documentation.html#/en/client-server) | Admission, avatar ownership, fixed timestep and input integration. |
+| [Replication and RPCs](Documentation/Documentation.html#/en/replication) | Interest, rates, baselines, bandwidth and message limits. |
+| [Real-time netcode](Documentation/Documentation.html#/en/realtime) | Prediction, reconciliation, interpolation and rewind. |
+| [P2P](Documentation/Documentation.html#/en/p2p) | Entity authority and host migration. |
+| [Server meshing](Documentation/Documentation.html#/en/meshing) | Zones, ghosts, handoff, split/merge and node loss. |
+| [Persistence](Documentation/Documentation.html#/en/persistence) | Asynchronous saves, transactions and leases. |
+| [Architecture and APIs](Documentation/Documentation.html#/en/architecture) | Public headers, identities, threading and errors. |
+| [Troubleshooting](Documentation/Documentation.html#/en/troubleshooting) | Symptoms, recovery constraints and current limitations. |
+
+Detailed design references remain in [docs/](docs/), including the
+[wire format](docs/WireProtocolOnCyTransport.md) and [consumer integration contract](docs/ConsumerHandoff.md).
+See the [source repository](https://github.com/MrMybal/CyNodyr), [issue tracker](https://github.com/MrMybal/CyNodyr/issues)
+and [version history](VERSION.md).
+
+<details>
+<summary>AI Usage</summary>
+
+[Documentation integration guide](Documentation/DocAI.md) · [Documentation source and generation instructions](.CyDocBuild/README.md).
+
+</details>

@@ -5,7 +5,7 @@ mapped onto the two CyTransport primitives: unreliable datagrams on numbered cha
 (`IPeerSession::sendDatagram`) and reliable ordered byte streams identified by a protocol id
 (`IPeerSession::openStream`). The constants are in `transport/ChannelMap.h` and `core/Version.h`;
 the formats are defined by the encoders in `src/`. Both ends of a session must run the same
-`kWireProtocolVersion` (currently 1). For the surrounding design see
+`kWireProtocolVersion` (currently 2). For the surrounding design see
 [Architecture.md](Architecture.md).
 
 ## Primitive encodings

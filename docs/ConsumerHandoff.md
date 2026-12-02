@@ -224,7 +224,7 @@ CyNodyr carries inputs as opaque bytes: `ClientCore::pushInput(Tick inputTick, b
   chooses to apply them all (as the tests do) or to buffer them.
 - Inputs are untrusted: validate ranges in `applyInput`.
 
-## 9. Known gaps (0.1.0)
+## 9. Known gaps (0.2.2)
 
 Stated so that nobody discovers them in production:
 

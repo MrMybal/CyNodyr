@@ -1,4 +1,5 @@
 {
-    "comment": "CyNodyr vendors nothing and downloads nothing. Its only dependency, CyTransport, is found through find_package(CyTransport CONFIG) from an existing install.",
+    "comment": "CyNodyr vendors no C++ dependency and downloads nothing at configure time. CyTransport, CySkalyr >= 0.7 and CySokl >= 0.2 are found through installed CMake packages. The separate documentation toolchain uses CyDoc 0.2.0; see .CyDocBuild/README.md and THIRD_PARTY_NOTICES.md.",
+    "first_party": ["CyTransport", "CySkalyr >= 0.7", "CySokl >= 0.2"],
     "dependencies": []
 }

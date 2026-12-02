@@ -13,6 +13,17 @@ compile_commands.json
 *.user
 *.suo
 .cache/
+node_modules/
+__pycache__/
+*.pyc
+
+# Local documentation work and assistant configuration
+/.CyDocBuild/internal/
+/.CyDocBuild/.cache/
+/.codex/
+/.claude/
+/AGENTS.md
+/CLAUDE.md
 
 # Local secrets
 .env

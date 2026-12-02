@@ -219,3 +219,8 @@ write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfigVersi
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfig.cmake"
               "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfigVersion.cmake"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
+
+# Ship the complete offline reader, without the documentation authoring workspace.
+install(DIRECTORY Documentation DESTINATION ${CMAKE_INSTALL_DOCDIR}
+        PATTERN ".gitkeep" EXCLUDE)
+install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DOCDIR})

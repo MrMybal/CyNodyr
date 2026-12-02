@@ -44,7 +44,7 @@ to the layer's or already registered is disconnected.
 ```cpp
 // The hub.
 ReplicationLayerConfig layerConfig;
-layerConfig.ghosts = {200.0, 250.0};                     // GhostConfig{margin, releaseMargin}
+layerConfig.ghosts = {20'000.0, 25'000.0};               // GhostConfig{margin, releaseMargin}, cm
 auto created = ReplicationLayer::create(clientBackend, meshBackend, layerConfig);
 ReplicationLayer &layer = *created.value();
 (void)layer.listenClients(clientListenAddress);
