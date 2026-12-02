@@ -5,7 +5,7 @@ description: Identify the application license and the scope of linked and docume
 section: Reference
 parent: overview
 order: 110
-revision: 2
+revision: 3
 previous: troubleshooting
 next:
 ---
@@ -26,6 +26,7 @@ in the repository's `LICENSE` file.
 | CyDoc 0.2.0 | MIT | Generated offline manual reader; not linked into the C++ library. |
 | Marked and PrismJS | MIT | Build-time Markdown compilation and syntax highlighting; their outputs appear in the manual. |
 | esbuild | MIT | Documentation generation only. |
+| CyInsightLib 0.1.0 | MIT | Optional runtime for `CYNODYR_TRACE=ON`; session owned by the application, separate from documentation. |
 | OpenSSL 3 | Apache-2.0 | Only for an application enabling the optional CyTransport TLS backend; disabled by the install helper. |
 
 CyDoc needs Node.js 22+ for generation; reading the exported manual needs only a browser.

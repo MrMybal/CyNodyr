@@ -1,4 +1,5 @@
 #include <cynodyr/meshing/DynamicSplitter.h>
+#include "Trace.h"
 
 #include <algorithm>
 #include <utility>
@@ -68,6 +69,7 @@ bool DynamicSplitter::medianCut(const cyskalyr::DAabb &bounds, std::vector<cyska
 
 SplitDecision DynamicSplitter::evaluate(TimeUs now, const ZoneDirectory &zones, const EntityWorld &world,
                                         std::span<const NodeId> idleNodes) {
+    CYNODYR_SCOPE("DynamicSplitter::evaluate");
     SplitDecision decision;
     if (!config_.enabled) {
         return decision;

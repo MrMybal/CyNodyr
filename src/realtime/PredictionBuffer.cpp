@@ -1,4 +1,5 @@
 #include <cynodyr/realtime/PredictionBuffer.h>
+#include "Trace.h"
 
 #include <algorithm>
 #include <utility>
@@ -23,6 +24,7 @@ void PredictionBuffer::reset(Tick anchorTick) {
 }
 
 Status PredictionBuffer::predict(Tick tick, std::span<const std::uint8_t> input) {
+    CYNODYR_SCOPE("PredictionBuffer::predict");
     if (tick <= lastPredictedTick()) {
         return ErrorCode::InvalidArgument;
     }
@@ -41,6 +43,7 @@ Status PredictionBuffer::predict(Tick tick, std::span<const std::uint8_t> input)
 }
 
 ReconcileResult PredictionBuffer::reconcile(Tick ackedTick, std::span<const std::uint8_t> authoritativeState) {
+    CYNODYR_SCOPE("PredictionBuffer::reconcile");
     ReconcileResult result;
     if (ackedTick < anchorTick_) {
         result.stale = true;
@@ -69,6 +72,7 @@ ReconcileResult PredictionBuffer::reconcile(Tick ackedTick, std::span<const std:
         adapter_->saveState(entry.stateAfter);
     }
     result.corrected = true;
+    CYNODYR_EVENT("Prediction/Correction");
     result.replayed = entries_.size();
     ++stats_.corrections;
     stats_.replayedInputs += entries_.size();

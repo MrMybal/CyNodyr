@@ -1,4 +1,5 @@
 #include <cynodyr/replication/SnapshotCodec.h>
+#include "Trace.h"
 
 #include <algorithm>
 #include <cstring>
@@ -218,6 +219,7 @@ void SnapshotSender::beginTick(double dtSeconds) {
 
 bool SnapshotSender::buildPacket(const EntityWorld &world, Tick serverTick, Tick lastInputTick, TimeUs now,
                                  std::size_t maxBytes, std::size_t hardMaxBytes, ByteWriter &out) {
+    CYNODYR_SCOPE("SnapshotSender::buildPacket");
     struct Candidate {
         NetEntityId id;
         Record *record;
@@ -359,6 +361,7 @@ void SnapshotSender::markLost(const InFlight &packet) {
 }
 
 bool SnapshotSender::onAck(ByteReader &in) {
+    CYNODYR_SCOPE("SnapshotSender::onAck");
     const std::uint64_t ackSeq64 = in.varU();
     const std::uint32_t ackBits = in.u32();
     const std::uint64_t nackCount = in.varUBounded(kMaxNacksPerAck);
@@ -457,6 +460,7 @@ void SnapshotReceiver::clear() {
 }
 
 Status SnapshotReceiver::onPacket(std::span<const std::uint8_t> packet, SnapshotHeader &header, Changes &changes) {
+    CYNODYR_SCOPE("SnapshotReceiver::onPacket");
     ByteReader in(packet);
     if (in.u8() != kSnapshotPacketKind) {
         return ErrorCode::Malformed;

@@ -1,4 +1,5 @@
 #include <cynodyr/database/DistributedLease.h>
+#include "Trace.h"
 
 #include <cynodyr/core/NetSerializer.h>
 #include <cynodyr/replication/SnapshotCodec.h>
@@ -97,6 +98,7 @@ void storeLease(AsyncDbService &db, const LeaseConfig &config, std::string resou
 } // namespace
 
 void DistributedLease::acquire(std::string resource, TimeUs now, Callback callback) {
+    CYNODYR_SCOPE("DistributedLease::acquire");
     db_->get(
         config_.table, resource,
         [db = db_, config = config_, self = self_, resource, now,
@@ -132,10 +134,12 @@ void DistributedLease::acquire(std::string resource, TimeUs now, Callback callba
 }
 
 void DistributedLease::renew(const LeaseToken &token, TimeUs now, Callback callback) {
+    CYNODYR_SCOPE("DistributedLease::renew");
     storeLease(*db_, config_, token.resource, token.version, token.holder, token.epoch, now, std::move(callback));
 }
 
 void DistributedLease::transfer(const LeaseToken &token, NodeId to, TimeUs now, Callback callback) {
+    CYNODYR_SCOPE("DistributedLease::transfer");
     storeLease(*db_, config_, token.resource, token.version, to, token.epoch + 1, now, std::move(callback));
 }
 

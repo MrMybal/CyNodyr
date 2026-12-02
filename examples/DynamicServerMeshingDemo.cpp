@@ -11,6 +11,7 @@
 using namespace cynodyr;
 
 int main(int argc, char **argv) {
+    cynodyr::support::TraceSession trace;
     example::Network network(argc, argv);
     example::Endpoint layerClients = network.make("layer-clients", example::link(30.0, 5.0, 0.02));
     example::Endpoint layerMesh = network.make("layer-mesh"); // datacentre link

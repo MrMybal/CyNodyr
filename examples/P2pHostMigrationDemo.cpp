@@ -24,6 +24,7 @@ struct Player {
 } // namespace
 
 int main(int argc, char **argv) {
+    cynodyr::support::TraceSession trace;
     example::Network network(argc, argv);
     P2pConfig config;
     config.bridge.peerTimeoutUs = 400'000; // a silent host is declared lost after 0.4 s

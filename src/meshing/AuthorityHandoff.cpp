@@ -1,4 +1,5 @@
 #include <cynodyr/meshing/AuthorityHandoff.h>
+#include "Trace.h"
 
 #include <cynodyr/replication/SnapshotCodec.h>
 
@@ -50,6 +51,7 @@ void AuthorityHandoff::sendSimple(HandoffMsg type, std::uint64_t id, NetEntityId
 }
 
 Status AuthorityHandoff::begin(NetEntityId entity, NodeId to, TimeUs now) {
+    CYNODYR_SCOPE("AuthorityHandoff::begin");
     if (!entity.valid() || to == kInvalidNode || to == self_) {
         return ErrorCode::InvalidArgument;
     }
@@ -65,11 +67,13 @@ Status AuthorityHandoff::begin(NetEntityId entity, NodeId to, TimeUs now) {
     handoff.phase = Phase::Preparing;
     handoff.startedUs = handoff.phaseSinceUs = now;
     ++stats_.started;
+    CYNODYR_EVENT("Handoff/Started");
     sendSimple(HandoffMsg::Prepare, handoff.id, entity, self_, to);
     return {};
 }
 
 void AuthorityHandoff::abort(NetEntityId entity, bool notifyPeer) {
+    CYNODYR_SCOPE("AuthorityHandoff::abort");
     const auto it = outgoing_.find(entity);
     if (it == outgoing_.end() || it->second.phase == Phase::Committed) {
         return; // past the point of no return: the destination owns the entity
@@ -77,6 +81,7 @@ void AuthorityHandoff::abort(NetEntityId entity, bool notifyPeer) {
     const Outgoing handoff = it->second;
     outgoing_.erase(it);
     ++stats_.aborted;
+    CYNODYR_EVENT("Handoff/Aborted");
     if (notifyPeer) {
         // Also tells the ReplicationLayer to resume routing the entity's traffic here.
         sendSimple(HandoffMsg::Abort, handoff.id, entity, self_, handoff.to);
@@ -87,6 +92,7 @@ void AuthorityHandoff::abort(NetEntityId entity, bool notifyPeer) {
 }
 
 void AuthorityHandoff::commit(NetEntityId entity, TimeUs now) {
+    CYNODYR_SCOPE("AuthorityHandoff::commit");
     const auto it = outgoing_.find(entity);
     if (it == outgoing_.end()) {
         return;
@@ -115,6 +121,7 @@ void AuthorityHandoff::commit(NetEntityId entity, TimeUs now) {
 }
 
 void AuthorityHandoff::onMessage(std::span<const std::uint8_t> message, TimeUs now) {
+    CYNODYR_SCOPE("AuthorityHandoff::onMessage");
     ByteReader in(message);
     HandoffHeader header;
     if (!HandoffHeader::read(in, header)) {
@@ -235,6 +242,7 @@ void AuthorityHandoff::onMessage(std::span<const std::uint8_t> message, TimeUs n
 }
 
 void AuthorityHandoff::update(TimeUs now) {
+    CYNODYR_SCOPE("AuthorityHandoff::update");
     // Outcomes of the preCommit hooks.
     std::vector<Completion> completions;
     completions.swap(*completions_);

@@ -9,6 +9,10 @@ set(_cynodyr_prefix "${PACKAGE_PREFIX_DIR}")
 find_dependency(CyTransport CONFIG HINTS "${_cynodyr_prefix}")
 # CyNodyr's public types are CySkalyr's (DVec3, Quat, DAabb, SectorCoord); CySkalyr finds CySokl.
 find_dependency(CySkalyr 0.7 CONFIG)
+set(CyNodyr_TRACE_ENABLED @CYNODYR_TRACE@)
+if(CyNodyr_TRACE_ENABLED AND NOT TARGET CyInsightLib::CyInsightLib)
+    find_dependency(CyInsightLib 0.1.0 CONFIG HINTS "${_cynodyr_prefix}")
+endif()
 
 unset(_cynodyr_prefix)
 include("${CMAKE_CURRENT_LIST_DIR}/CyNodyrTargets.cmake")

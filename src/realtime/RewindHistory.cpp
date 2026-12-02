@@ -1,4 +1,5 @@
 #include <cynodyr/realtime/RewindHistory.h>
+#include "Trace.h"
 
 #include <cyskalyr/geom/Intersections.h>
 #include <cyskalyr/geom/Ray.h>
@@ -72,6 +73,7 @@ std::optional<cyskalyr::DVec3> RewindHistory::positionAt(NetEntityId entity, dou
 
 std::optional<RayHit> RewindHistory::raycast(const cyskalyr::DVec3 &origin, const cyskalyr::DVec3 &direction, double maxDistance,
                                              double time, NetEntityId ignore) const {
+    CYNODYR_SCOPE("RewindHistory::raycast");
     if (!(cyskalyr::lengthSquared(direction) > 0.0) || !(maxDistance > 0.0)) {
         return std::nullopt;
     }

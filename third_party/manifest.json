@@ -1,5 +1,13 @@
 {
-    "comment": "CyNodyr vendors no C++ dependency and downloads nothing at configure time. CyTransport, CySkalyr >= 0.7 and CySokl >= 0.2 are found through installed CMake packages. The separate documentation toolchain uses CyDoc 0.2.0; see .CyDocBuild/README.md and THIRD_PARTY_NOTICES.md.",
+    "comment": "CyNodyr vendors no C++ dependency and downloads nothing at configure time by default. CyTransport, CySkalyr >= 0.7 and CySokl >= 0.2 are found through installed CMake packages. The separate documentation toolchain uses CyDoc 0.2.0; see .CyDocBuild/README.md and THIRD_PARTY_NOTICES.md.",
     "first_party": ["CyTransport", "CySkalyr >= 0.7", "CySokl >= 0.2"],
+    "optional": [{
+        "name": "CyInsightLib",
+        "version": "0.1.0",
+        "revision": "fc67532b4e4d4a848820e537b594ccb003ef3895",
+        "source": "https://github.com/MrMybal/CyInsightLib.git",
+        "license": "MIT",
+        "condition": "CYNODYR_TRACE=ON; reuse the application runtime or installed package before fetching"
+    }],
     "dependencies": []
 }

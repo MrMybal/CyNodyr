@@ -56,6 +56,8 @@ def main() -> None:
     parser.add_argument("--generator", default=None)
     parser.add_argument("--repeat", type=int, default=1, help="run the regression tests this many times")
     parser.add_argument("--measure", action="store_true", help="also run the measurements")
+    parser.add_argument("--trace", action="store_true", help="enable CyInsightLib in CyNodyr only")
+    parser.add_argument("--cyinsightlib-source", default=None, help="optional offline CyInsightLib checkout")
     parser.add_argument("--prefix", default=str(ROOT / "build/install"))
     args = parser.parse_args()
 
@@ -76,6 +78,10 @@ def main() -> None:
         build += [f"--{name.lower()}-prefix", str(prefix)]
     if args.generator:
         build += ["--generator", args.generator]
+    if args.trace:
+        build += ["--trace"]
+    if args.cyinsightlib_source:
+        build += ["--cyinsightlib-source", args.cyinsightlib_source]
     run(build)
 
     for iteration in range(args.repeat):

@@ -1,4 +1,5 @@
 #include <cynodyr/replication/InterestGraph.h>
+#include "Trace.h"
 
 #include <cyskalyr/core/Math.h>
 #include <cyskalyr/core/Scalar.h>
@@ -123,6 +124,7 @@ void InterestGraph::clear() {
 }
 
 void InterestGraph::syncFrom(const EntityWorld &world) {
+    CYNODYR_SCOPE("InterestGraph::syncFrom");
     ++stamp_;
     for (const auto &[id, entity] : world.entities()) {
         upsert(id, entity.data.state.position, entity.data.layerMask,
@@ -172,6 +174,7 @@ void InterestGraph::consider(NetEntityId id, const cyskalyr::DVec3 &position, st
 }
 
 void InterestGraph::query(const Observer &observer, std::vector<Relevance> &out) const {
+    CYNODYR_SCOPE("InterestGraph::query");
     for (const NetEntityId id : always_) {
         const auto it = entries_.find(id);
         if (it != entries_.end()) {

@@ -1,4 +1,5 @@
 #include <cynodyr/meshing/ReplicationLayer.h>
+#include "Trace.h"
 
 #include <cynodyr/replication/SnapshotCodec.h>
 #include <cynodyr/transport/ChannelMap.h>
@@ -202,6 +203,7 @@ void ReplicationLayer::publishZones() {
 // ---------------------------------------------------------------------------------------------------
 
 void ReplicationLayer::tick(TimeUs now) {
+    CYNODYR_SCOPE("ReplicationLayer::tick");
     clients_->beginTick(now);
     clientBridge_->poll([this, now](BridgeEvent &event) { clients_->handleEvent(event, now); });
     meshBridge_->poll([this, now](BridgeEvent &event) { onMeshEvent(event, now); });
@@ -499,6 +501,7 @@ void ReplicationLayer::onHandoff(NodeId node, std::span<const std::uint8_t> mess
 }
 
 void ReplicationLayer::onNodeLost(const PeerId &peer) {
+    CYNODYR_SCOPE("ReplicationLayer::onNodeLost");
     const auto it = nodeOfPeer_.find(peer);
     if (it == nodeOfPeer_.end()) {
         return;
@@ -589,6 +592,7 @@ void ReplicationLayer::sendGhost(NetEntityId id, NodeId node, const NetEntity &e
 }
 
 void ReplicationLayer::updateGhosts() {
+    CYNODYR_SCOPE("ReplicationLayer::updateGhosts");
     const EntityWorld &world = clients_->world();
     const bool zonesChanged = ghostZonesVersion_ != zones_.version();
     ghostZonesVersion_ = zones_.version();
@@ -629,6 +633,7 @@ void ReplicationLayer::updateGhosts() {
 // ---------------------------------------------------------------------------------------------------
 
 void ReplicationLayer::runSplitter(TimeUs now) {
+    CYNODYR_SCOPE("ReplicationLayer::runSplitter");
     const std::vector<NodeId> idle = idleNodes();
     const SplitDecision decision = splitter_.evaluate(now, zones_, clients_->world(), idle);
     if (decision.kind == SplitDecision::Kind::None) {

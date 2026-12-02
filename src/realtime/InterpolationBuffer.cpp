@@ -1,4 +1,5 @@
 #include <cynodyr/realtime/InterpolationBuffer.h>
+#include "Trace.h"
 
 #include <algorithm>
 
@@ -22,6 +23,7 @@ void InterpolationBuffer::push(const TransformSample &sample) {
 }
 
 InterpolatedTransform InterpolationBuffer::sample(double time) const {
+    CYNODYR_SCOPE("InterpolationBuffer::sample");
     InterpolatedTransform out;
     if (samples_.empty()) {
         return out;

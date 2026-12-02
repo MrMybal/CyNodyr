@@ -1,4 +1,5 @@
 #include <cynodyr/transport/SessionBridge.h>
+#include "Trace.h"
 
 #include <cynodyr/core/NetSerializer.h>
 #include <cynodyr/core/Version.h>
@@ -155,6 +156,7 @@ struct SessionBridge::Impl final : cytransport::ISessionObserver, std::enable_sh
 
     void onDatagram(const std::weak_ptr<Peer> &weakPeer, const PeerId &id, std::uint8_t channelId,
                     std::span<const std::uint8_t> payload) {
+        CYNODYR_SCOPE("SessionBridge::onDatagram");
         const auto peer = weakPeer.lock();
         if (!peer || channelId >= kDatagramChannelCount) {
             return;
@@ -169,6 +171,7 @@ struct SessionBridge::Impl final : cytransport::ISessionObserver, std::enable_sh
             return; // nothing flows above the bridge before the hello
         }
         datagramsReceived.fetch_add(1, std::memory_order_relaxed);
+        CYNODYR_COUNT(bytesReceived, payload.size());
         BridgeEvent event = makeEvent(BridgeEvent::Type::Datagram, id, ErrorCode::Ok);
         event.channel = static_cast<DatagramChannel>(channelId);
         event.payload.assign(payload.begin(), payload.end());
@@ -192,6 +195,7 @@ struct SessionBridge::Impl final : cytransport::ISessionObserver, std::enable_sh
     }
 
     void onStreamData(Inbound &inbound, std::span<const std::uint8_t> data) {
+        CYNODYR_SCOPE("SessionBridge::onStreamData");
         auto &buffer = inbound.buffer;
         buffer.insert(buffer.end(), data.begin(), data.end());
         std::size_t offset = 0;
@@ -543,6 +547,7 @@ std::vector<PeerId> SessionBridge::peers() const {
 
 Status SessionBridge::sendDatagram(const PeerId &peer, DatagramChannel channel,
                                    std::span<const std::uint8_t> payload) {
+    CYNODYR_SCOPE("SessionBridge::sendDatagram");
     const auto found = impl_->findPeer(peer);
     if (!found) {
         return ErrorCode::Disconnected;
@@ -554,10 +559,13 @@ Status SessionBridge::sendDatagram(const PeerId &peer, DatagramChannel channel,
     found->lastSendUs = monotonicNowUs();
     impl_->datagramsSent.fetch_add(1, std::memory_order_relaxed);
     impl_->datagramBytesSent.fetch_add(payload.size(), std::memory_order_relaxed);
+    CYNODYR_COUNT(datagramsSent, 1);
+    CYNODYR_COUNT(bytesSent, payload.size());
     return {};
 }
 
 Status SessionBridge::sendMessage(const PeerId &peer, StreamKind stream, std::span<const std::uint8_t> payload) {
+    CYNODYR_SCOPE("SessionBridge::sendMessage");
     if (payload.size() > impl_->options.maxMessageSize) {
         return ErrorCode::TooLarge;
     }
@@ -587,6 +595,7 @@ cytransport::LinkMetrics SessionBridge::metrics(const PeerId &peer) const {
 }
 
 std::size_t SessionBridge::poll(const EventHandler &handler) {
+    CYNODYR_SCOPE("SessionBridge::poll");
     std::vector<BridgeEvent> events;
     {
         std::lock_guard api(impl_->apiMutex);

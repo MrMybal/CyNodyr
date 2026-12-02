@@ -44,6 +44,7 @@ struct Mover final : ISimulationAdapter {
 } // namespace
 
 int main(int argc, char **argv) {
+    cynodyr::support::TraceSession trace;
     example::Network network(argc, argv);
     const auto wan = example::link(50.0, 5.0, 0.05);
     example::Endpoint serverEnd = network.make("server", wan);

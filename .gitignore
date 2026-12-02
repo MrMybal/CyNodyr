@@ -32,5 +32,6 @@ __pycache__/
 
 # Logs and system files
 *.log
+*.cytrace
 .DS_Store
 Thumbs.db

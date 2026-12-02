@@ -1,4 +1,5 @@
 #include <cynodyr/replication/RpcRouter.h>
+#include "Trace.h"
 
 #include <utility>
 
@@ -47,6 +48,7 @@ bool RpcRouter::decode(std::span<const std::uint8_t> frame, Call &call) {
 }
 
 Status RpcRouter::dispatch(const Call &call, RpcContext context) {
+    CYNODYR_SCOPE("RpcRouter::dispatch");
     const auto it = bindings_.find(key(call.kind, call.id));
     if (it == bindings_.end()) {
         ++stats_.rejectedUnknown;
@@ -70,8 +72,10 @@ Status RpcRouter::dispatch(const Call &call, RpcContext context) {
     const Status status = handler(context, args);
     if (status) {
         ++stats_.executed;
+        CYNODYR_COUNT(rpcsExecuted, 1);
     } else {
         ++stats_.handlerErrors;
+        CYNODYR_LOG(Warning, "Rpc", "RPC handler returned an error");
     }
     return status;
 }

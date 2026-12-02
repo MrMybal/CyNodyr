@@ -4,6 +4,14 @@ La version est définie dans `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) e
 dans `include/cynodyr/core/Version.h`. Le protocole réseau possède sa propre révision,
 `kWireProtocolVersion` : les deux extrémités doivent s'accorder pour ouvrir une session.
 
+## Non publié
+
+Instrumentation CyInsightLib facultative (`CYNODYR_TRACE`, désactivée par défaut) du réseau,
+de la réplication, du netcode, du meshing et de la persistance de CyNodyr. Les exécutables de
+développement peuvent capturer des `.cytrace` via `CYNODYR_TRACE_FILE` ; les applications
+consommatrices possèdent la session commune. Aucun type public ni révision réseau ne change.
+Voir le [guide de suivi](Documentation/Documentation.html#/fr/tracing).
+
 ## Distribution et limites actuelles
 
 La 0.2.2 est distribuée sous forme de sources. Windows x64 / MSVC est la cible validée.

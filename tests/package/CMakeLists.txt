@@ -15,3 +15,14 @@ message(STATUS "CyTransport ${CyTransport_VERSION} from ${CyTransport_DIR}")
 
 add_executable(CyNodyrPackageCheck main.cpp)
 target_link_libraries(CyNodyrPackageCheck PRIVATE CyNodyr::CyNodyr CyTransport::Loopback)
+
+# A traced static library uses the application's shared diagnostic runtime.
+if(WIN32 AND CyNodyr_TRACE_ENABLED)
+    get_target_property(_trace_type CyInsightLib::CyInsightLib TYPE)
+    if(_trace_type STREQUAL "SHARED_LIBRARY")
+        add_custom_command(TARGET CyNodyrPackageCheck POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:CyInsightLib::CyInsightLib> $<TARGET_FILE_DIR:CyNodyrPackageCheck>
+            VERBATIM)
+    endif()
+endif()

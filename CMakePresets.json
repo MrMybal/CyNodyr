@@ -17,6 +17,12 @@
             }
         },
         {
+            "name": "trace",
+            "displayName": "CyNodyr instrumentation with the common CyInsightLib runtime",
+            "inherits": "dev",
+            "cacheVariables": { "CYNODYR_TRACE": "ON" }
+        },
+        {
             "name": "release",
             "displayName": "Release: libraries only, ready to install",
             "binaryDir": "${sourceDir}/build/${presetName}",
@@ -53,11 +59,18 @@
     ],
     "buildPresets": [
         { "name": "dev", "configurePreset": "dev", "configuration": "Release" },
+        { "name": "trace", "configurePreset": "trace", "configuration": "Release" },
         { "name": "release", "configurePreset": "release", "configuration": "Release" },
         { "name": "asan", "configurePreset": "asan", "configuration": "Release" },
         { "name": "android-arm64", "configurePreset": "android-arm64" }
     ],
     "testPresets": [
+        {
+            "name": "trace",
+            "configurePreset": "trace",
+            "configuration": "Release",
+            "output": { "outputOnFailure": true }
+        },
         {
             "name": "dev",
             "configurePreset": "dev",

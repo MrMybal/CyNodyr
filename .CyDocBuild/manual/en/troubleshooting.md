@@ -6,7 +6,7 @@ section: Manual
 parent: overview
 order: 100
 revision: 1
-previous: architecture
+previous: tracing
 next: licenses
 ---
 

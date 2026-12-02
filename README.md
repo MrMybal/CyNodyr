@@ -27,7 +27,7 @@ CyNodyr opens no socket. It is written against the **CyTransport** contract and 
 `CyTransport::Udp`, `CyTransport::Tls` and `CyTransport::Loopback`. Its maths are
 **CySkalyr**'s (deterministic: the same bits on every machine), in the Cyngine convention: +X
 forward, +Y right, +Z up, 1 unit = 1 cm. CyTransport and CySkalyr (with CySokl) are its only
-dependencies; nothing is downloaded at configure time.
+C++ dependencies. Optional tracing uses CyInsightLib; the default configuration downloads nothing.
 
 > **CyNodyr 0.2.2 · Source distribution**
 >
@@ -90,6 +90,8 @@ cmake --install build/dev --config Release --prefix build/install
 | `CYNODYR_BUILD_EXAMPLES` | `OFF` | The four examples. |
 | `CYNODYR_BUILD_MEASUREMENTS` | `OFF` | `CyNodyrMeasurements`. |
 | `CYNODYR_WARNINGS_AS_ERRORS` | `OFF` | `/W4 /WX` or `-Wall -Wextra -Wpedantic -Werror`. |
+| `CYNODYR_TRACE` | `OFF` | CyInsightLib instrumentation in CyNodyr only; [capture guide](Documentation/Documentation.html#/en/tracing). |
+| `CYNODYR_INSTALL` | Top-level only | Install libraries, CMake package and documentation. |
 | `CYNODYR_SANITIZE_ADDRESS` | `OFF` | AddressSanitizer. |
 | `CYNODYR_ENABLE_CYKIVE` | `OFF` | `CyNodyr::CyKiveCodec` — `INetSerializer` on CyKive (bridge not shipped yet). |
 | `CYNODYR_ENABLE_DB_SQL` | `OFF` | `CyNodyr::DbSql` — `IDatabaseBackend` on SQLite/PostgreSQL/Redis (bridge not shipped yet). |
@@ -138,6 +140,7 @@ MIT — Copyright © 2026 MrMybal CyberAlien. See [LICENSE](LICENSE).
 | [CySkalyr](https://github.com/MrMybal/CySkalyr) | [MIT](https://github.com/MrMybal/CySkalyr/blob/main/LICENSE) | Public deterministic maths; requires CySokl. |
 | [CySokl](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Foundation dependency of CySkalyr. |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](https://github.com/MrMybal/CyDoc/blob/main/LICENSE) | Offline documentation reader; separate from the C++ library. |
+| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) | [MIT notices](THIRD_PARTY_NOTICES.md) | Optional shared diagnostic runtime with `CYNODYR_TRACE=ON`; session owned by the application. |
 | [OpenSSL 3](https://github.com/openssl/openssl) | [Apache-2.0](THIRD_PARTY_NOTICES.md) | Only when the application enables CyTransport TLS; disabled by the install helper. |
 | Marked · PrismJS · esbuild | [MIT notices](THIRD_PARTY_NOTICES.md) | Documentation generation and compiled content; no C++ runtime dependency. |
 
@@ -161,6 +164,7 @@ source; a local copy opens the actual reader.
 | [Server meshing](Documentation/Documentation.html#/en/meshing) | Zones, ghosts, handoff, split/merge and node loss. |
 | [Persistence](Documentation/Documentation.html#/en/persistence) | Asynchronous saves, transactions and leases. |
 | [Architecture and APIs](Documentation/Documentation.html#/en/architecture) | Public headers, identities, threading and errors. |
+| [CyInsightLib tracing](Documentation/Documentation.html#/en/tracing) | Build, capture files, live sessions and runtime deployment. |
 | [Troubleshooting](Documentation/Documentation.html#/en/troubleshooting) | Symptoms, recovery constraints and current limitations. |
 
 Detailed design references remain in [docs/](docs/), including the

@@ -4,6 +4,13 @@ The version is defined in `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) and 
 `include/cynodyr/core/Version.h`. The wire protocol has its own revision, `kWireProtocolVersion`:
 two endpoints must agree on it to open a session.
 
+## Unreleased
+
+Optional CyInsightLib instrumentation (`CYNODYR_TRACE`, default off) covers CyNodyr networking,
+replication, real-time netcode, meshing and persistence. Development executables can capture
+`.cytrace` files through `CYNODYR_TRACE_FILE`; embedding applications own the common session.
+No public type or wire revision changes. See the [tracing guide](Documentation/Documentation.html#/en/tracing).
+
 ## Distribution and current limits
 
 Version 0.2.2 is distributed as source. Windows x64 / MSVC is the validated target. The

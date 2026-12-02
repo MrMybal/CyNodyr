@@ -1,4 +1,5 @@
 #include <cynodyr/topology/ClientServer.h>
+#include "Trace.h"
 
 #include <cyskalyr/core/Scalar.h>
 
@@ -148,6 +149,7 @@ void ServerCore::reserveNode(const PeerId &peer, NodeId node) {
 void ServerCore::reserveNodesUpTo(NodeId node) noexcept { nextClientNode_ = std::max(nextClientNode_, node + 1); }
 
 void ServerCore::beginTick(TimeUs now) {
+    CYNODYR_SCOPE("ServerCore::beginTick");
     ++tick_;
     tickStartUs_ = now;
     std::vector<std::pair<PeerId, ErrorCode>> drop;
@@ -182,6 +184,8 @@ void ServerCore::removeClient(const PeerId &peer, ErrorCode reason) {
 }
 
 void ServerCore::violation(Client &client, ErrorCode reason) {
+    CYNODYR_COUNT(violations, 1);
+    CYNODYR_LOG(Warning, "Protocol", "Client frame rejected");
     ++client.stats.violations;
     if (callbacks.onViolation) {
         callbacks.onViolation(client.peer, reason);
@@ -207,6 +211,7 @@ void ServerCore::kick(const PeerId &peer, ErrorCode reason) {
 }
 
 void ServerCore::handleEvent(BridgeEvent &event, TimeUs now) {
+    CYNODYR_SCOPE("ServerCore::handleEvent");
     switch (event.type) {
     case BridgeEvent::Type::Connected: {
         Client &client = clients_[event.peer];
@@ -346,6 +351,7 @@ void ServerCore::onJoin(Client &client, ByteReader &body, TimeUs now) {
 }
 
 void ServerCore::onInputFrame(Client &client, std::span<const std::uint8_t> frame) {
+    CYNODYR_SCOPE("ServerCore::onInputFrame");
     ByteReader in(frame);
     if (in.u8() != kClientFrameKind) {
         violation(client, ErrorCode::Malformed);
@@ -412,6 +418,7 @@ void ServerCore::onUnreliable(Client &client, std::span<const std::uint8_t> fram
 }
 
 void ServerCore::onRpcFrame(Client &client, std::span<const std::uint8_t> frame, bool reliable, TimeUs now) {
+    CYNODYR_SCOPE("ServerCore::onRpcFrame");
     RpcRouter::Call call;
     if (!RpcRouter::decode(frame, call)) {
         ++rpc_.stats().rejectedMalformed;
@@ -514,6 +521,8 @@ void ServerCore::refreshRelevance(Client &client) {
 }
 
 void ServerCore::replicate(TimeUs now) {
+    CYNODYR_SCOPE("ServerCore::replicate");
+    CYNODYR_VALUE(serverEntities, world_.size());
     if (!config_.fullRelevance) {
         interest_.syncFrom(world_);
     }
@@ -756,6 +765,7 @@ void ClientCore::onControl(std::span<const std::uint8_t> message, TimeUs) {
 }
 
 void ClientCore::onSnapshot(std::span<const std::uint8_t> packet) {
+    CYNODYR_SCOPE("ClientCore::onSnapshot");
     SnapshotHeader header;
     changes_.clear();
     const Status status = receiver_.onPacket(packet, header, changes_);
@@ -879,6 +889,7 @@ const EntityState *ClientCore::stateOf(NetEntityId id) const noexcept {
 }
 
 void ClientCore::update(TimeUs now) {
+    CYNODYR_SCOPE("ClientCore::update");
     if (state_ == State::Idle) {
         return;
     }
@@ -975,9 +986,11 @@ Result<std::unique_ptr<GameServer>> GameServer::create(std::shared_ptr<cytranspo
 }
 
 void GameServer::tick(TimeUs now, const std::function<void(Tick tick)> &simulate) {
+    CYNODYR_SCOPE("GameServer::tick");
     core_.beginTick(now);
     bridge_->poll([this, now](BridgeEvent &event) { core_.handleEvent(event, now); });
     if (simulate) {
+        CYNODYR_SCOPE("GameServer::simulate");
         simulate(core_.tick());
     }
     core_.replicate(now);
@@ -994,6 +1007,7 @@ Result<std::unique_ptr<GameClient>> GameClient::create(std::shared_ptr<cytranspo
 }
 
 void GameClient::tick(TimeUs now) {
+    CYNODYR_SCOPE("GameClient::tick");
     bridge_->poll([this, now](BridgeEvent &event) { core_.handleEvent(event, now); });
     core_.update(now);
 }

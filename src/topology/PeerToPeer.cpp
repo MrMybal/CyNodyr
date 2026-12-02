@@ -1,4 +1,5 @@
 #include <cynodyr/topology/PeerToPeer.h>
+#include "Trace.h"
 
 #include <cynodyr/replication/SnapshotCodec.h>
 
@@ -256,6 +257,7 @@ void PeerNode::makeClient() {
 }
 
 void PeerNode::tick(TimeUs now) {
+    CYNODYR_SCOPE("PeerNode::tick");
     if (server_) {
         server_->beginTick(now);
     }
@@ -629,6 +631,8 @@ void PeerNode::tryNextCandidate(TimeUs now) {
 }
 
 void PeerNode::becomeHost(TimeUs now) {
+    CYNODYR_SCOPE("PeerNode::becomeHost");
+    CYNODYR_EVENT("P2P/HostPromotion");
     const NodeId oldHost = previousHost_;
     hostNode_ = localNode_;
     hostPeer_ = bridge_->localPeer();

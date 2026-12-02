@@ -1,4 +1,5 @@
 #include <cynodyr/database/WalFileDb.h>
+#include "Trace.h"
 
 #include <cynodyr/core/Hash.h>
 #include <cynodyr/core/NetSerializer.h>
@@ -292,6 +293,7 @@ Result<DbRecord> WalFileDb::get(std::string_view table, std::string_view key) {
 
 Result<std::uint64_t> WalFileDb::putCas(std::string_view table, std::string_view key, std::uint64_t expectedVersion,
                                         std::span<const std::uint8_t> value) {
+    CYNODYR_SCOPE("WalFileDb::putCas");
     const DbOp op = DbOp::put(std::string(table), std::string(key), expectedVersion, {value.begin(), value.end()});
     std::uint64_t version = 0;
     if (const Status status = commit(std::span<const DbOp>(&op, 1), nullptr, &version); !status) {
@@ -306,6 +308,7 @@ Status WalFileDb::del(std::string_view table, std::string_view key, std::uint64_
 }
 
 Status WalFileDb::batchTransaction(std::span<const DbOp> ops, std::size_t *failedIndex) {
+    CYNODYR_SCOPE("WalFileDb::batchTransaction");
     return commit(ops, failedIndex, nullptr);
 }
 
@@ -315,6 +318,7 @@ Result<std::vector<DbEntry>> WalFileDb::query(std::string_view table, std::strin
 }
 
 Status WalFileDb::flush() {
+    CYNODYR_SCOPE("WalFileDb::flush");
     std::lock_guard lock(mutex_);
     if (!wal_ || wal_->handle == nullptr) {
         return ErrorCode::IoError;

@@ -1,3 +1,5 @@
+#include "TraceSession.h"
+
 // The server database layer on the built-in crash-safe file backend: an atomic trade, a refused
 // duplication, a write-behind cache, a lease that fences off a stale server, and a restart.
 // No network involved: this example needs no transport backend.
@@ -33,6 +35,7 @@ void tickUntil(AsyncDbService &db, Done &&done) {
 } // namespace
 
 int main() {
+    cynodyr::support::TraceSession trace;
     const std::filesystem::path directory = std::filesystem::temp_directory_path() / "cynodyr_database_demo";
     std::error_code ec;
     std::filesystem::remove_all(directory, ec);

@@ -1,4 +1,5 @@
 #include <cynodyr/meshing/SimNode.h>
+#include "Trace.h"
 
 #include <cynodyr/replication/SnapshotCodec.h>
 #include <cynodyr/transport/ChannelMap.h>
@@ -138,6 +139,7 @@ std::size_t SimNode::authoritativeCount() const noexcept {
 // ---------------------------------------------------------------------------------------------------
 
 void SimNode::tick(TimeUs now, const std::function<void(Tick tick)> &simulate) {
+    CYNODYR_SCOPE("SimNode::tick");
     bridge_->poll([this, now](BridgeEvent &event) { onEvent(event, now); });
     if (connected_ && !helloSent_) {
         helloSent_ = true;
@@ -321,6 +323,7 @@ void SimNode::onRpc(ByteReader &in, RpcKind expected, TimeUs now) {
 }
 
 void SimNode::scanBorders(TimeUs now) {
+    CYNODYR_SCOPE("SimNode::scanBorders");
     if (zones_.empty()) {
         return;
     }
@@ -352,6 +355,7 @@ void SimNode::scanBorders(TimeUs now) {
 }
 
 void SimNode::uploadState() {
+    CYNODYR_SCOPE("SimNode::uploadState");
     for (const auto &[id, entity] : world_.entities()) {
         if (entity.data.authority != config_.nodeId) {
             continue;

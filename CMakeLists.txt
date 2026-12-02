@@ -17,6 +17,10 @@ option(CYNODYR_SANITIZE_ADDRESS "Build with AddressSanitizer" OFF)
 option(CYNODYR_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 option(CYNODYR_ENABLE_CYKIVE "Build CyNodyr::CyKiveCodec (INetSerializer on CyKive)" OFF)
 option(CYNODYR_ENABLE_DB_SQL "Build CyNodyr::DbSql (IDatabaseBackend on SQLite/PostgreSQL/Redis)" OFF)
+option(CYNODYR_TRACE "Instrument CyNodyr with the application's common CyInsightLib runtime" OFF)
+option(CYNODYR_INSTALL "Install the libraries, CMake package and documentation" ${PROJECT_IS_TOP_LEVEL})
+
+include(cmake/CyNodyrTrace.cmake)
 
 # --- CyTransport: the only base dependency. Never downloaded: it must already be installed. ----------
 # Sibling checkouts are tried as a convenience; CMAKE_PREFIX_PATH or CyTransport_DIR always win.
@@ -118,11 +122,13 @@ set_target_properties(CyNodyrCore PROPERTIES EXPORT_NAME Core OUTPUT_NAME CyNody
 target_include_directories(CyNodyrCore PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_include_directories(CyNodyrCore PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_features(CyNodyrCore PUBLIC cxx_std_20)
 # CySkalyr is PUBLIC: its types are part of CyNodyr's API, and its -ffp-contract=off must reach every
 # translation unit that computes what another machine reproduces.
 target_link_libraries(CyNodyrCore PUBLIC CyTransport::CyTransport CySkalyr::CySkalyr PRIVATE Threads::Threads)
 cynodyr_set_warnings(CyNodyrCore)
+cynodyr_configure_trace(CyNodyrCore)
 
 add_library(CyNodyr INTERFACE)
 add_library(CyNodyr::CyNodyr ALIAS CyNodyr)
@@ -159,6 +165,8 @@ function(cynodyr_add_executable name source)
         add_executable(${name} ${source})
         target_link_libraries(${name} PRIVATE CyNodyr::CyNodyr CyTransport::Loopback CyTransport::Udp Threads::Threads)
         target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+        target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
+        cynodyr_configure_trace(${name})
         cynodyr_set_warnings(${name})
         set(CYNODYR_LAST_TARGET_ADDED TRUE PARENT_SCOPE)
     else()
@@ -182,6 +190,19 @@ if(CYNODYR_BUILD_TESTS)
             set_tests_properties(${_test} PROPERTIES TIMEOUT 300)
         endif()
     endforeach()
+    if(CYNODYR_TRACE)
+        cynodyr_add_executable(CyNodyrTraceIntegration tests/TraceIntegration.cpp)
+        target_link_libraries(CyNodyrTraceIntegration PRIVATE CyInsightLib::Trace)
+        add_test(NAME TraceIntegration COMMAND CyNodyrTraceIntegration)
+        set_tests_properties(TraceIntegration PROPERTIES TIMEOUT 30)
+    endif()
+    # Compile this fixture without the trace runtime even when CyNodyr itself is instrumented.
+    add_executable(CyNodyrTraceDisabled tests/TraceDisabled.cpp)
+    target_compile_features(CyNodyrTraceDisabled PRIVATE cxx_std_20)
+    target_compile_definitions(CyNodyrTraceDisabled PRIVATE CYNODYR_TRACE_ENABLED=0)
+    target_include_directories(CyNodyrTraceDisabled PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
+    cynodyr_set_warnings(CyNodyrTraceDisabled)
+    add_test(NAME TraceDisabled COMMAND CyNodyrTraceDisabled)
 endif()
 
 if(CYNODYR_BUILD_MEASUREMENTS)
@@ -196,31 +217,33 @@ if(CYNODYR_BUILD_EXAMPLES)
 endif()
 
 # --- Install & package -----------------------------------------------------------------------------
-set(_cynodyr_install_targets CyNodyrCore CyNodyr)
-if(TARGET CyNodyrCyKiveCodec)
-    list(APPEND _cynodyr_install_targets CyNodyrCyKiveCodec)
+if(CYNODYR_INSTALL)
+    set(_cynodyr_install_targets CyNodyrCore CyNodyr)
+    if(TARGET CyNodyrCyKiveCodec)
+        list(APPEND _cynodyr_install_targets CyNodyrCyKiveCodec)
+    endif()
+    if(TARGET CyNodyrDbSql)
+        list(APPEND _cynodyr_install_targets CyNodyrDbSql)
+    endif()
+
+    install(TARGETS ${_cynodyr_install_targets} EXPORT CyNodyrTargets
+            ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+            RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(DIRECTORY include/cynodyr DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(EXPORT CyNodyrTargets NAMESPACE CyNodyr:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
+
+    configure_package_config_file(cmake/CyNodyrConfig.cmake.in
+        "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfig.cmake"
+        INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
+    write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfigVersion.cmake"
+        VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfig.cmake"
+                  "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfigVersion.cmake"
+            DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
+
+    # Ship the complete offline reader, without the documentation authoring workspace.
+    install(DIRECTORY Documentation DESTINATION ${CMAKE_INSTALL_DOCDIR}
+            PATTERN ".gitkeep" EXCLUDE)
+    install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 endif()
-if(TARGET CyNodyrDbSql)
-    list(APPEND _cynodyr_install_targets CyNodyrDbSql)
-endif()
-
-install(TARGETS ${_cynodyr_install_targets} EXPORT CyNodyrTargets
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY include/cynodyr DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(EXPORT CyNodyrTargets NAMESPACE CyNodyr:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
-
-configure_package_config_file(cmake/CyNodyrConfig.cmake.in
-    "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfig.cmake"
-    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
-write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfigVersion.cmake"
-    VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfig.cmake"
-              "${CMAKE_CURRENT_BINARY_DIR}/CyNodyrConfigVersion.cmake"
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CyNodyr)
-
-# Ship the complete offline reader, without the documentation authoring workspace.
-install(DIRECTORY Documentation DESTINATION ${CMAKE_INSTALL_DOCDIR}
-        PATTERN ".gitkeep" EXCLUDE)
-install(FILES LICENSE THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DOCDIR})

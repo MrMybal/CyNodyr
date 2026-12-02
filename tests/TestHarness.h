@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TraceSession.h"
+
 /// Minimal, dependency-free test harness shared by every CyNodyr regression executable.
 
 #include <chrono>
@@ -87,6 +89,7 @@ void pumpFor(int durationMs, Step &&step, int hz = 60) {
 }
 
 inline int runAll(int argc, char **argv) {
+    cynodyr::support::TraceSession trace;
     const char *filter = argc > 1 ? argv[1] : nullptr;
     int ran = 0;
     for (const auto &test : registry()) {

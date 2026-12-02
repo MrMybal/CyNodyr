@@ -5,7 +5,7 @@ description: Identifier la licence du logiciel et le rôle des composants liés 
 section: Référence
 parent: overview
 order: 110
-sourceRevision: 2
+sourceRevision: 3
 previous: troubleshooting
 next:
 ---
@@ -26,6 +26,7 @@ figure dans le fichier `LICENSE` du dépôt.
 | CyDoc 0.2.0 | MIT | Lecteur du manuel local généré ; aucun lien avec la bibliothèque C++. |
 | Marked et PrismJS | MIT | Compilation Markdown et coloration à la génération ; leurs résultats figurent dans le manuel. |
 | esbuild | MIT | Génération documentaire uniquement. |
+| CyInsightLib 0.1.0 | MIT | Runtime facultatif pour `CYNODYR_TRACE=ON` ; session pilotée par l'application, distinct de la documentation. |
 | OpenSSL 3 | Apache-2.0 | Seulement si l’application active le backend TLS facultatif de CyTransport ; désactivé par le script d’installation. |
 
 CyDoc demande Node.js 22+ à la génération ; un navigateur suffit pour lire le manuel exporté.

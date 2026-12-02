@@ -5,7 +5,7 @@ description: Compiler les bibliothèques statiques, installer le paquet CMake et
 section: Manuel
 parent: overview
 order: 10
-sourceRevision: 2
+sourceRevision: 3
 previous: overview
 next: client-server
 ---
@@ -18,7 +18,8 @@ Linux, macOS et Android n'ont pas été validés pour cette version. Un assistan
 dans `scripts/build_android.py` ; sa présence ne constitue pas une distribution Android testée.
 
 Installer d'abord CyTransport, CySkalyr 0.7+ et CySokl 0.2+. Les dépendances de référence de
-la 0.2.2 sont CyTransport 0.1.1, CySkalyr 0.10.0 et CySokl 0.2.0. CMake ne télécharge rien.
+la 0.2.2 sont CyTransport 0.1.1, CySkalyr 0.10.0 et CySokl 0.2.0. La configuration CMake par défaut ne télécharge rien.
+Le [suivi CyInsightLib](doc:tracing) facultatif peut récupérer son runtime de diagnostic figé.
 Les scripts acceptent `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, les variables
 `*_PREFIX` correspondantes en majuscules ou des répertoires voisins `<Nom>/build/install`.
 
@@ -31,7 +32,7 @@ python scripts/build.py --test
 ```
 
 Le script configure une compilation Release dans `build/dev`, compile bibliothèque, tests,
-exemples et mesures, puis exécute les six suites CTest. Avec Visual Studio, les exemples
+exemples et mesures, puis exécute les six suites de régression et les contrôles du suivi. Avec Visual Studio, les exemples
 sont dans `build/dev/Release`. Avec un générateur à configuration unique, ils sont dans `build/dev`.
 
 Ne jamais compiler avec `-ffast-math`, `/fp:fast` ou `-march=native`. Le contrat mathématique

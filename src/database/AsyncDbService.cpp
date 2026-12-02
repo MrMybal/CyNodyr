@@ -1,4 +1,5 @@
 #include <cynodyr/database/AsyncDbService.h>
+#include "Trace.h"
 
 #include <algorithm>
 #include <chrono>
@@ -54,10 +55,13 @@ struct AsyncDbService::Impl {
             std::lock_guard lock(mutex);
             if (stopping || queued() >= options.maxQueued) {
                 ++stats.refused;
+                CYNODYR_COUNT(dbRefused, 1);
                 return false;
             }
             queues[static_cast<std::size_t>(priority)].push_back(std::move(job));
             ++stats.submitted;
+            CYNODYR_COUNT(dbSubmitted, 1);
+            CYNODYR_VALUE(dbQueueDepth, queued());
             stats.maxQueueDepth = std::max(stats.maxQueueDepth, queued());
         }
         wake.notify_one();
@@ -67,6 +71,7 @@ struct AsyncDbService::Impl {
     /// Times one backend call (worker thread).
     template <class Fn>
     auto timed(Fn &&fn) {
+        CYNODYR_SCOPE("AsyncDbService::BackendCall");
         const auto start = std::chrono::steady_clock::now();
         auto result = fn();
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -76,6 +81,7 @@ struct AsyncDbService::Impl {
     }
 
     void run() {
+        CYNODYR_THREAD("DatabaseWorker");
         std::unique_lock lock(mutex);
         for (;;) {
             wake.wait(lock, [&] { return stopping || queued() > 0; });
@@ -95,7 +101,12 @@ struct AsyncDbService::Impl {
             }
             running = true;
             lock.unlock();
-            Completion completion = job(*backend);
+            Completion completion;
+            {
+                CYNODYR_SCOPE("AsyncDbService::Job");
+                completion = job(*backend);
+                CYNODYR_COUNT(dbCompleted, 1);
+            }
             lock.lock();
             running = false;
             ++stats.completed;
@@ -176,6 +187,7 @@ IDatabaseBackend &AsyncDbService::backend() noexcept { return *impl_->backend; }
 
 void AsyncDbService::get(std::string table, std::string key, std::function<void(Result<DbRecord>)> callback,
                          DbPriority priority) {
+    CYNODYR_SCOPE("AsyncDbService::get");
     Impl *impl = impl_.get();
     const bool accepted = impl->submit(
         [impl, table = std::move(table), key = std::move(key), callback](IDatabaseBackend &db) -> Completion {
@@ -200,6 +212,7 @@ void AsyncDbService::get(std::string table, std::string key, std::function<void(
 void AsyncDbService::putCas(std::string table, std::string key, std::uint64_t expectedVersion,
                             std::vector<std::uint8_t> value, std::function<void(Result<std::uint64_t>)> callback,
                             DbPriority priority) {
+    CYNODYR_SCOPE("AsyncDbService::putCas");
     Impl *impl = impl_.get();
     const bool accepted = impl->submit(
         [impl, table = std::move(table), key = std::move(key), expectedVersion, value = std::move(value),
@@ -247,6 +260,7 @@ void AsyncDbService::del(std::string table, std::string key, std::uint64_t expec
 
 void AsyncDbService::batchTransaction(std::vector<DbOp> ops, std::function<void(Status, std::size_t)> callback,
                                       DbPriority priority) {
+    CYNODYR_SCOPE("AsyncDbService::batchTransaction");
     Impl *impl = impl_.get();
     const bool accepted = impl->submit(
         [impl, ops = std::move(ops), callback](IDatabaseBackend &db) -> Completion {
@@ -294,6 +308,7 @@ void AsyncDbService::query(std::string table, std::string keyPrefix, std::size_t
 
 void AsyncDbService::writeBehind(std::string table, std::string key, std::vector<std::uint8_t> value,
                                  std::optional<DbGuard> guard) {
+    CYNODYR_SCOPE("AsyncDbService::writeBehind");
     std::lock_guard lock(impl_->mutex);
     ++impl_->stats.writeBehindRequests;
     DirtyRecord &record = impl_->dirty[RecordKey{std::move(table), std::move(key)}];
@@ -317,6 +332,7 @@ bool AsyncDbService::peekDirty(const std::string &table, const std::string &key,
 }
 
 void AsyncDbService::flush(std::function<void(Status)> done, DbPriority priority) {
+    CYNODYR_SCOPE("AsyncDbService::flush");
     Impl *impl = impl_.get();
     {
         std::lock_guard lock(impl->mutex);
@@ -332,6 +348,7 @@ void AsyncDbService::flush(std::function<void(Status)> done, DbPriority priority
 }
 
 std::size_t AsyncDbService::pump(TimeUs now, std::size_t maxCallbacks) {
+    CYNODYR_SCOPE("AsyncDbService::pump");
     Impl *impl = impl_.get();
     std::deque<Completion> ready;
     bool flushDue = false;
@@ -379,6 +396,7 @@ AsyncDbStats AsyncDbService::stats() const {
 }
 
 void AsyncDbService::shutdown() {
+    CYNODYR_SCOPE("AsyncDbService::shutdown");
     Impl *impl = impl_.get();
     if (!impl->worker.joinable()) {
         return;

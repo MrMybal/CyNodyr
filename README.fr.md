@@ -27,7 +27,7 @@ CyNodyr n'ouvre aucun socket. Il est écrit contre le contrat **CyTransport** et
 sur `CyTransport::Udp`, `CyTransport::Tls` et `CyTransport::Loopback`. Ses maths sont celles de
 **CySkalyr** (déterministes : les mêmes bits sur toutes les machines), dans la convention Cyngine :
 +X avant, +Y droite, +Z haut, 1 unité = 1 cm. CyTransport et CySkalyr (avec CySokl) sont ses
-seules dépendances ; rien n'est téléchargé à la configuration.
+seules dépendances C++. Le suivi facultatif utilise CyInsightLib ; la configuration par défaut ne télécharge rien.
 
 > **CyNodyr 0.2.2 · Distribution des sources**
 >
@@ -91,6 +91,8 @@ cmake --install build/dev --config Release --prefix build/install
 | `CYNODYR_BUILD_EXAMPLES` | `OFF` | Les quatre exemples. |
 | `CYNODYR_BUILD_MEASUREMENTS` | `OFF` | `CyNodyrMeasurements`. |
 | `CYNODYR_WARNINGS_AS_ERRORS` | `OFF` | `/W4 /WX` ou `-Wall -Wextra -Wpedantic -Werror`. |
+| `CYNODYR_TRACE` | `OFF` | Instrumentation CyInsightLib dans CyNodyr uniquement ; [guide de capture](Documentation/Documentation.html#/fr/tracing). |
+| `CYNODYR_INSTALL` | Projet racine uniquement | Installer bibliothèques, paquet CMake et documentation. |
 | `CYNODYR_SANITIZE_ADDRESS` | `OFF` | AddressSanitizer. |
 | `CYNODYR_ENABLE_CYKIVE` | `OFF` | `CyNodyr::CyKiveCodec` — `INetSerializer` sur CyKive (pont pas encore livré). |
 | `CYNODYR_ENABLE_DB_SQL` | `OFF` | `CyNodyr::DbSql` — `IDatabaseBackend` sur SQLite/PostgreSQL/Redis (pont pas encore livré). |
@@ -140,6 +142,7 @@ MIT — Copyright © 2026 MrMybal CyberAlien. Voir [LICENSE](LICENSE).
 | [CySkalyr](https://github.com/MrMybal/CySkalyr) | [MIT](https://github.com/MrMybal/CySkalyr/blob/main/LICENSE) | Mathématiques déterministes publiques ; requiert CySokl. |
 | [CySokl](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Fondation de CySkalyr. |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](https://github.com/MrMybal/CyDoc/blob/main/LICENSE) | Lecteur documentaire local, distinct de la bibliothèque C++. |
+| [CyInsightLib](https://github.com/MrMybal/CyInsightLib) | [Notices MIT](THIRD_PARTY_NOTICES.md) | Runtime partagé facultatif avec `CYNODYR_TRACE=ON` ; session pilotée par l’application. |
 | [OpenSSL 3](https://github.com/openssl/openssl) | [Apache-2.0](THIRD_PARTY_NOTICES.md) | Seulement si l’application active TLS dans CyTransport ; désactivé par le script d’installation. |
 | Marked · PrismJS · esbuild | [Notices MIT](THIRD_PARTY_NOTICES.md) | Génération documentaire et contenu compilé ; aucune dépendance d'exécution C++. |
 
@@ -163,6 +166,7 @@ Le lecteur de fichiers GitHub affiche la source HTML ; une copie locale ouvre le
 | [Server meshing](Documentation/Documentation.html#/fr/meshing) | Zones, ghosts, transfert, découpage/fusion et perte d'un nœud. |
 | [Persistance](Documentation/Documentation.html#/fr/persistence) | Sauvegardes asynchrones, transactions et baux. |
 | [Architecture et API](Documentation/Documentation.html#/fr/architecture) | En-têtes publics, identités, threads et erreurs. |
+| [Suivi CyInsightLib](Documentation/Documentation.html#/fr/tracing) | Compilation, captures, sessions en direct et déploiement du runtime. |
 | [Dépannage](Documentation/Documentation.html#/fr/troubleshooting) | Symptômes, récupération et limites actuelles. |
 
 Les références de conception détaillées restent dans [docs/](docs/), dont le

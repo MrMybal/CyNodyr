@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TraceSession.h"
+
 /// Shared by the examples: transport endpoints on CyTransport::Loopback (default) or
 /// CyTransport::Udp (`--udp` on the command line, real sockets on 127.0.0.1), and a 60 Hz loop.
 /// This is the only place where an example names a concrete backend: CyNodyr itself never does.
@@ -83,8 +85,12 @@ bool runUntil(int timeoutMs, Step &&step, Done &&done) {
     using Clock = std::chrono::steady_clock;
     const auto start = Clock::now();
     auto next = start;
+    unsigned long long frame = 0;
     for (;;) {
-        step(cynodyr::monotonicNowUs());
+        {
+            cynodyr::support::TraceFrame traceFrame(frame++);
+            step(cynodyr::monotonicNowUs());
+        }
         if (done()) {
             return true;
         }

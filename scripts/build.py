@@ -5,10 +5,13 @@
     python scripts/build.py --test          # ... then run every regression test
     python scripts/build.py --test Contracts
     python scripts/build.py --install       # ... then install into build/install
+    python scripts/build.py --build-dir build/trace --trace  # optional CyInsightLib instrumentation
 
-The dependencies are never downloaded: each installed package is found through its --<name>-prefix
+The normal C++ dependencies are never downloaded: each installed package is found through its --<name>-prefix
 option, its <NAME>_PREFIX environment variable, or a sibling checkout (../<Name> or ../../<Name>,
 build/install). CyTransport, CySkalyr and CySokl (which CySkalyr's package finds itself).
+--trace optionally fetches the pinned CyInsightLib runtime, unless the application or an installed
+package already provides it. --cyinsightlib-source selects an offline source checkout.
 
 With --install, CyTransport is installed with CyNodyr: it is built from its source checkout
 (--cytransport-source, CYTRANSPORT_SOURCE, or ../CyTransport, ../../CyTransport) into
@@ -131,6 +134,8 @@ def main() -> None:
     parser.add_argument("--libs-only", action="store_true", help="skip tests, examples and measurements")
     parser.add_argument("--no-werror", action="store_true")
     parser.add_argument("--asan", action="store_true")
+    parser.add_argument("--trace", action="store_true", help="instrument only CyNodyr with CyInsightLib")
+    parser.add_argument("--cyinsightlib-source", default=None, help="optional offline CyInsightLib source checkout")
     parser.add_argument("--test", nargs="?", const="", default=None, metavar="REGEX",
                         help="run ctest, optionally only the tests matching REGEX")
     parser.add_argument("--install", action="store_true", help="install into --prefix")
@@ -157,7 +162,10 @@ def main() -> None:
                  f"-DCYNODYR_BUILD_EXAMPLES={extras}",
                  f"-DCYNODYR_BUILD_MEASUREMENTS={extras}",
                  f"-DCYNODYR_WARNINGS_AS_ERRORS={'OFF' if args.no_werror else 'ON'}",
-                 f"-DCYNODYR_SANITIZE_ADDRESS={'ON' if args.asan else 'OFF'}"]
+                 f"-DCYNODYR_SANITIZE_ADDRESS={'ON' if args.asan else 'OFF'}",
+                 f"-DCYNODYR_TRACE={'ON' if args.trace else 'OFF'}"]
+    if args.cyinsightlib_source:
+        configure += [f"-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB={Path(args.cyinsightlib_source).resolve().as_posix()}"]
     if args.generator:
         configure += ["-G", args.generator]
     run(configure)
