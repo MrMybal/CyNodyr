@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.3</strong></a><br><strong>Source distribution</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.4</strong></a><br><strong>Source distribution</strong></p>
       <p><sub>Windows x64 validated</sub></p>
     </td>
   </tr>
@@ -29,7 +29,7 @@ CyNodyr opens no socket. It is written against the **CyTransport** contract and 
 forward, +Y right, +Z up, 1 unit = 1 cm. CyTransport and CySkalyr (with CySokl) are its only
 C++ dependencies. Optional tracing uses CyInsightLib; the default configuration downloads nothing.
 
-> **CyNodyr 0.2.3 · Source distribution**
+> **CyNodyr 0.2.4 · Source distribution**
 >
 > See the [version notes](VERSION.md) and [known limitations](Documentation/Documentation.html#/en/troubleshooting/limits).
 > The intermittent P2P election issue under CPU load remains unresolved.

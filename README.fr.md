@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.3</strong></a><br><strong>Distribution des sources</strong></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.4</strong></a><br><strong>Distribution des sources</strong></p>
       <p><sub>Windows x64 validé</sub></p>
     </td>
   </tr>
@@ -29,7 +29,7 @@ sur `CyTransport::Udp`, `CyTransport::Tls` et `CyTransport::Loopback`. Ses maths
 +X avant, +Y droite, +Z haut, 1 unité = 1 cm. CyTransport et CySkalyr (avec CySokl) sont ses
 seules dépendances C++. Le suivi facultatif utilise CyInsightLib ; la configuration par défaut ne télécharge rien.
 
-> **CyNodyr 0.2.3 · Distribution des sources**
+> **CyNodyr 0.2.4 · Distribution des sources**
 >
 > Consulter les [notes de version](VERSION.fr.md) et les [limites connues](Documentation/Documentation.html#/fr/troubleshooting/limits).
 > Le problème intermittent d’élection P2P sous charge CPU reste non résolu.

@@ -21,7 +21,7 @@ in the repository's `LICENSE` file.
 | Component | License | Use |
 | --- | --- | --- |
 | CyTransport 0.1.2 | MIT | Network backend contract; the application selects a backend. Included in the prefix by the install helper. |
-| CySkalyr 0.7+ (reference build 0.11.1) | MIT | Public deterministic maths types and functions. |
+| CySkalyr 0.7+ (reference build 0.12.0) | MIT | Public deterministic maths types and functions. |
 | CySokl 0.2+ (reference build 0.3.1) | MIT | Foundation required by CySkalyr. |
 | CyDoc 0.2.0 | MIT | Generated offline manual reader; not linked into the C++ library. |
 | Marked and PrismJS | MIT | Build-time Markdown compilation and syntax highlighting; their outputs appear in the manual. |

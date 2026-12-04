@@ -6,7 +6,7 @@ two endpoints must agree on it to open a session.
 
 ## Distribution and current limits
 
-Version 0.2.3 is distributed as source. Windows x64 / MSVC is the validated target. The
+Version 0.2.4 is distributed as source. Windows x64 / MSVC is the validated target. The
 [bilingual local manual](Documentation/Documentation.html#/en/overview) uses CyDoc 0.2.0;
 its version is independent of the C++ library and wire revision.
 
@@ -16,6 +16,15 @@ SimNode recovery requires application-driven orphan adoption and lease reacquisi
 updates are not fragmented. CyKive and SQL/Redis bridges are not shipped. Linux, macOS, Android
 and TLS are unvalidated for this release. See the [limitations](Documentation/Documentation.html#/en/troubleshooting/limits)
 and [issue tracker](https://github.com/MrMybal/CyNodyr/issues). No numbered bug list is maintained here.
+
+## 0.2.4 — 2026-12-04
+
+Wire protocol revision 2, unchanged; no source change. Rebuilt and validated against CySkalyr
+0.12.0 (commit a1414a4), CySokl 0.3.1 (commit b9a4545), CyTransport 0.1.2 (commit 4534c80) and,
+for the optional trace, CyInsightLib 0.1.1; still requires CySkalyr 0.7 or later within 0.x.
+CySkalyr 0.12.0 changes no result of 0.11 and only adds types CyNodyr does not use (`Vec3A`,
+`Vec3Wide`, `Mat3Wide`); its branch-free `overlaps` of f32 boxes gives the same answers, and
+CyNodyr's boxes are f64. Install prefixes rebuilt from scratch.
 
 ## 0.2.3 — 2026-12-04
 

@@ -1,6 +1,6 @@
 # CyNodyr — validation
 
-What is tested, how to run it, and a reference run. CyNodyr 0.2.3 (on CySkalyr 0.11.1 and CySokl 0.3.1), 2026-12-04.
+What is tested, how to run it, and a reference run. CyNodyr 0.2.4 (on CySkalyr 0.12.0 and CySokl 0.3.1), 2026-12-04.
 The measurement table is the 0.2.0 reference run on CySkalyr 0.8.0 (see the 0.2.1 section).
 Positions are in centimetres (+Z up) since 0.2.0; the figures below give metres where it helps.
 
@@ -175,6 +175,28 @@ prefix but not linked: `CyNodyr::CyKiveCodec` is off and has no source in this r
   against the traced prefix, which finds CyInsightLib 0.1.1 and CyTransport in that prefix.
 - Nothing deterministic moved: full state 157 048 bytes in 134 packets, delta 62 588 bytes in 53
   packets, as in 0.2.0; the prediction demo still ends with server and client bit-identical.
+- Prefixes reinstalled from scratch: `build/install` and `build/install-trace` emptied first.
+
+## Rebuilt on CySkalyr 0.12.0 (0.2.4)
+
+CySkalyr 0.12.0 (commit a1414a4) changes no result of 0.11: it adds `Vec3A`, `Vec3Wide` and
+`Mat3Wide`, which CyNodyr does not use, and makes `overlaps` / `overlapsInterior` of f32 boxes
+branch-free with the same answers; CyNodyr's boxes are `DAabb` (f64), whose code is unchanged. No
+source change in CyNodyr; the version moves to 0.2.4 so that the installed package says which
+CySkalyr it was validated against. CySokl 0.3.1, CyTransport 0.1.2 and CyInsightLib 0.1.1 as 0.2.3.
+
+- `validate.py --repeat 3 --measure` from an empty build directory: 7 of 7 tests three times, the
+  examples on both transports, install, `tests/package` (`CyNodyr 0.2.4 on CyTransport: entity
+  replicated`), no warning under `/W4 /WX`.
+- `validate.py --trace --build-dir build/trace --prefix build/install-trace` from an empty build
+  directory: 8 of 8 tests, the examples, install and `tests/package` against the traced prefix.
+- Two earlier attempts of the first command, while another build kept the machine at 56 to 100 %
+  CPU, each failed one known load-sensitive check, then passed when the load dropped:
+  `DatabasePersistenceRegression.cpp:276` (`worstTickMs < 5.0`: 8.81 ms, with a backend call of
+  43.8 ms for a 3 ms sleep) and `P2pHostMigrationRegression.cpp:360` (convergence after the second
+  host crash; see the open P2P election issue). Neither test uses CySkalyr.
+- Nothing deterministic moved: full state 157 048 bytes in 134 packets, delta 62 588 bytes in 53
+  packets; the prediction demo still ends with server and client bit-identical.
 - Prefixes reinstalled from scratch: `build/install` and `build/install-trace` emptied first.
 
 ## Defects found and fixed during validation

@@ -1,8 +1,8 @@
 # CyNodyr — consumer handoff
 
 What **Cyngine**, **CyOrbe**, **Cyphys**, **CyPylor** and **CyKive** can rely on, what each has to
-provide, and what is deliberately left to them. CyNodyr 0.2.3, wire protocol revision 2, built
-against CyTransport 0.1.2 and CySkalyr 0.11.1 (CySokl 0.3.1); it requires CySkalyr 0.7 or later
+provide, and what is deliberately left to them. CyNodyr 0.2.4, wire protocol revision 2, built
+against CyTransport 0.1.2 and CySkalyr 0.12.0 (CySokl 0.3.1); it requires CySkalyr 0.7 or later
 within 0.x.
 
 CyNodyr compiles and passes all of its tests without any of these libraries. Every integration
@@ -224,7 +224,7 @@ CyNodyr carries inputs as opaque bytes: `ClientCore::pushInput(Tick inputTick, b
   chooses to apply them all (as the tests do) or to buffer them.
 - Inputs are untrusted: validate ranges in `applyInput`.
 
-## 9. Known gaps (0.2.3)
+## 9. Known gaps (0.2.4)
 
 Stated so that nobody discovers them in production:
 

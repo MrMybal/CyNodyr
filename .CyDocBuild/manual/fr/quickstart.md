@@ -18,7 +18,7 @@ Linux, macOS et Android n'ont pas été validés pour cette version. Un assistan
 dans `scripts/build_android.py` ; sa présence ne constitue pas une distribution Android testée.
 
 Installer d'abord CyTransport, CySkalyr 0.7+ et CySokl 0.2+. Les dépendances de référence de
-la 0.2.3 sont CyTransport 0.1.2, CySkalyr 0.11.1 et CySokl 0.3.1. La configuration CMake par défaut ne télécharge rien.
+la 0.2.4 sont CyTransport 0.1.2, CySkalyr 0.12.0 et CySokl 0.3.1. La configuration CMake par défaut ne télécharge rien.
 Le [suivi CyInsightLib](doc:tracing) facultatif peut récupérer son runtime de diagnostic figé.
 Les scripts acceptent `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, les variables
 `*_PREFIX` correspondantes en majuscules ou des répertoires voisins `<Nom>/build/install`.

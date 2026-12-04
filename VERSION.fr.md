@@ -6,7 +6,7 @@ dans `include/cynodyr/core/Version.h`. Le protocole réseau possède sa propre r
 
 ## Distribution et limites actuelles
 
-La 0.2.3 est distribuée sous forme de sources. Windows x64 / MSVC est la cible validée.
+La 0.2.4 est distribuée sous forme de sources. Windows x64 / MSVC est la cible validée.
 Le [manuel local bilingue](Documentation/Documentation.html#/fr/overview) utilise CyDoc 0.2.0 ;
 sa version est indépendante de la bibliothèque C++ et du protocole réseau.
 
@@ -18,6 +18,16 @@ ne sont pas livrés. Linux, macOS, Android et TLS ne sont pas validés pour cett
 Voir les [limites](Documentation/Documentation.html#/fr/troubleshooting/limits) et le
 [suivi des problèmes](https://github.com/MrMybal/CyNodyr/issues). Aucune liste de bugs numérotés
 n'est maintenue ici.
+
+## 0.2.4 — 2026-12-04
+
+Révision réseau 2, inchangée ; aucun changement de source. Reconstruction et validation avec
+CySkalyr 0.12.0 (commit a1414a4), CySokl 0.3.1 (commit b9a4545), CyTransport 0.1.2 (commit
+4534c80) et, pour la trace facultative, CyInsightLib 0.1.1 ; CySkalyr 0.7 ou ultérieur dans la
+branche 0.x reste requis. CySkalyr 0.12.0 ne change aucun résultat de la 0.11 et ajoute seulement
+des types que CyNodyr n'utilise pas (`Vec3A`, `Vec3Wide`, `Mat3Wide`) ; son `overlaps` sans
+branche des boîtes f32 donne les mêmes réponses, et les boîtes de CyNodyr sont en f64. Préfixes
+d'installation reconstruits à partir de zéro.
 
 ## 0.2.3 — 2026-12-04
 

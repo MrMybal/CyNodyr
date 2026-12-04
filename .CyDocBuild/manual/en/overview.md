@@ -8,7 +8,7 @@ revision: 1
 next: quickstart
 ---
 
-CyNodyr 0.2.3 is the game networking library of Cyngine. It combines replication, RPCs,
+CyNodyr 0.2.4 is the game networking library of Cyngine. It combines replication, RPCs,
 real-time netcode, server meshing and asynchronous persistence. The application supplies the
 simulation and a CyTransport backend. CyNodyr itself opens no socket.
 
@@ -33,7 +33,7 @@ velocities, `DAabb` for zones and `SectorCoord` for sectors. The Cyngine convent
 forward, +Y right, +Z up; one unit equals one centimetre**. Sectors are 65,536 cm wide by default.
 Convert metres at the boundary of your application rather than mixing units in replicated data.
 
-CyNodyr 0.2.3 uses wire protocol **revision 2**. A 0.1 endpoint uses metres and revision 1;
+CyNodyr 0.2.4 uses wire protocol **revision 2**. A 0.1 endpoint uses metres and revision 1;
 the hello rejects that mismatch. The stream names ending in `/1.0` are protocol identifiers,
 not the wire revision.
 

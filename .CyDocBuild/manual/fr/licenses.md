@@ -21,7 +21,7 @@ figure dans le fichier `LICENSE` du dépôt.
 | Composant | Licence | Utilisation |
 | --- | --- | --- |
 | CyTransport 0.1.2 | MIT | Contrat transport ; l'application choisit le backend. Inclus dans le préfixe par le script d'installation. |
-| CySkalyr 0.7+ (référence 0.11.1) | MIT | Types et fonctions mathématiques déterministes publics. |
+| CySkalyr 0.7+ (référence 0.12.0) | MIT | Types et fonctions mathématiques déterministes publics. |
 | CySokl 0.2+ (référence 0.3.1) | MIT | Fondation requise par CySkalyr. |
 | CyDoc 0.2.0 | MIT | Lecteur du manuel local généré ; aucun lien avec la bibliothèque C++. |
 | Marked et PrismJS | MIT | Compilation Markdown et coloration à la génération ; leurs résultats figurent dans le manuel. |
