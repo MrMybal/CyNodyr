@@ -20,13 +20,13 @@ in the repository's `LICENSE` file.
 
 | Component | License | Use |
 | --- | --- | --- |
-| CyTransport 0.1.1 | MIT | Network backend contract; the application selects a backend. Included in the prefix by the install helper. |
-| CySkalyr 0.7+ (reference build 0.10.0) | MIT | Public deterministic maths types and functions. |
-| CySokl 0.2+ (reference build 0.2.0) | MIT | Foundation required by CySkalyr. |
+| CyTransport 0.1.2 | MIT | Network backend contract; the application selects a backend. Included in the prefix by the install helper. |
+| CySkalyr 0.7+ (reference build 0.11.1) | MIT | Public deterministic maths types and functions. |
+| CySokl 0.2+ (reference build 0.3.1) | MIT | Foundation required by CySkalyr. |
 | CyDoc 0.2.0 | MIT | Generated offline manual reader; not linked into the C++ library. |
 | Marked and PrismJS | MIT | Build-time Markdown compilation and syntax highlighting; their outputs appear in the manual. |
 | esbuild | MIT | Documentation generation only. |
-| CyInsightLib 0.1.0 | MIT | Optional runtime for `CYNODYR_TRACE=ON`; session owned by the application, separate from documentation. |
+| CyInsightLib 0.1.1 | MIT | Optional runtime for `CYNODYR_TRACE=ON`; session owned by the application, separate from documentation. |
 | OpenSSL 3 | Apache-2.0 | Only for an application enabling the optional CyTransport TLS backend; disabled by the install helper. |
 
 CyDoc needs Node.js 22+ for generation; reading the exported manual needs only a browser.

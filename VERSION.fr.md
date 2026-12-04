@@ -4,17 +4,9 @@ La version est définie dans `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) e
 dans `include/cynodyr/core/Version.h`. Le protocole réseau possède sa propre révision,
 `kWireProtocolVersion` : les deux extrémités doivent s'accorder pour ouvrir une session.
 
-## Non publié
-
-Instrumentation CyInsightLib facultative (`CYNODYR_TRACE`, désactivée par défaut) du réseau,
-de la réplication, du netcode, du meshing et de la persistance de CyNodyr. Les exécutables de
-développement peuvent capturer des `.cytrace` via `CYNODYR_TRACE_FILE` ; les applications
-consommatrices possèdent la session commune. Aucun type public ni révision réseau ne change.
-Voir le [guide de suivi](Documentation/Documentation.html#/fr/tracing).
-
 ## Distribution et limites actuelles
 
-La 0.2.2 est distribuée sous forme de sources. Windows x64 / MSVC est la cible validée.
+La 0.2.3 est distribuée sous forme de sources. Windows x64 / MSVC est la cible validée.
 Le [manuel local bilingue](Documentation/Documentation.html#/fr/overview) utilise CyDoc 0.2.0 ;
 sa version est indépendante de la bibliothèque C++ et du protocole réseau.
 
@@ -26,6 +18,22 @@ ne sont pas livrés. Linux, macOS, Android et TLS ne sont pas validés pour cett
 Voir les [limites](Documentation/Documentation.html#/fr/troubleshooting/limits) et le
 [suivi des problèmes](https://github.com/MrMybal/CyNodyr/issues). Aucune liste de bugs numérotés
 n'est maintenue ici.
+
+## 0.2.3 — 2026-12-04
+
+Révision réseau 2, inchangée ; aucun type public ne change. Reconstruction et validation avec
+CySkalyr 0.11.1 (commit 24ba251), CySokl 0.3.1 (commit b9a4545) et CyTransport 0.1.2 (commit
+4534c80, installé dans le préfixe de CyNodyr) ; CySkalyr 0.7 ou ultérieur dans la branche 0.x
+reste requis. CyKive 0.4.1 n'est pas lié (`CYNODYR_ENABLE_CYKIVE` reste désactivé). Préfixes
+d'installation reconstruits à partir de zéro.
+
+- **Instrumentation CyInsightLib facultative** (`CYNODYR_TRACE`, désactivée par défaut) du
+  réseau, de la réplication, du netcode, du meshing et de la persistance de CyNodyr. Les
+  exécutables de développement peuvent capturer des `.cytrace` via `CYNODYR_TRACE_FILE` ; les
+  applications consommatrices possèdent la session commune. Voir le
+  [guide de suivi](Documentation/Documentation.html#/fr/tracing).
+- **CyInsightLib 0.1.1** : `find_package` / `find_dependency(CyInsightLib 0.1.1)`, et la révision
+  récupérée est celle de la version `v0.1.1`, `bc844721f2c1be0d037cc506be4f7d0d921329a4`.
 
 ## 0.2.2 — 2026-12-01
 

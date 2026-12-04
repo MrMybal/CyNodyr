@@ -14,7 +14,7 @@ next: licenses
 
 Put the installed CyNodyr, CySkalyr and CySokl prefixes in `CMAKE_PREFIX_PATH`, not their source
 directories. Run `python scripts/build.py --install` to include CyTransport in CyNodyr's prefix.
-An older 0.2.1 install did not include that dependency; rebuild the 0.2.2 package. If a build
+An older 0.2.1 install did not include that dependency; rebuild with 0.2.2 or later. If a build
 directory cached another package location, configure a new build directory or explicitly pass
 the corresponding `*_DIR`. Match Debug dependencies to an MSVC Debug consumer.
 

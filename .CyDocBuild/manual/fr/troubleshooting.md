@@ -15,7 +15,7 @@ next: licenses
 Placer les préfixes installés de CyNodyr, CySkalyr et CySokl dans `CMAKE_PREFIX_PATH`, pas
 leurs sources. Exécuter `python scripts/build.py --install` pour inclure CyTransport dans le
 préfixe CyNodyr. L'ancienne installation 0.2.1 omettait cette dépendance ; reconstruire le
-paquet 0.2.2. Si un répertoire de compilation garde un ancien chemin en cache, en configurer
+paquet 0.2.2 ou ultérieur. Si un répertoire de compilation garde un ancien chemin en cache, en configurer
 un nouveau ou passer explicitement le `*_DIR` correspondant. Un consommateur MSVC Debug
 exige des dépendances Debug.
 

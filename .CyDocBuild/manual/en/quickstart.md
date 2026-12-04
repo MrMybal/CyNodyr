@@ -17,8 +17,8 @@ Windows x64 with MSVC 19.40. GCC 11+ and Clang 14+ are intended compiler baselin
 macOS and Android have not been validated for this release. An Android helper exists under
 `scripts/build_android.py`; its presence does not establish a tested Android distribution.
 
-Install CyTransport, CySkalyr 0.7+ and CySokl 0.2+ first. The 0.2.2 reference dependency set is
-CyTransport 0.1.1, CySkalyr 0.10.0 and CySokl 0.2.0. The default CMake configuration downloads nothing.
+Install CyTransport, CySkalyr 0.7+ and CySokl 0.2+ first. The 0.2.3 reference dependency set is
+CyTransport 0.1.2, CySkalyr 0.11.1 and CySokl 0.3.1. The default CMake configuration downloads nothing.
 Optional [CyInsightLib tracing](doc:tracing) can fetch its pinned diagnostic runtime.
 The scripts accept `--cytransport-prefix`, `--cyskalyr-prefix`, `--cysokl-prefix`, the corresponding
 uppercase `*_PREFIX` environment variables, or sibling `<Name>/build/install` directories.

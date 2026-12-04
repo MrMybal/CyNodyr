@@ -24,9 +24,9 @@ Cette commande active le suivi uniquement dans CyNodyr et ses exécutables de d�
 Elle ne change pas le mode d'instrumentation de CyTransport, CySkalyr ou CySokl. Leur temps
 reste inclus dans la durée des opérations CyNodyr qui les appellent, sans ajout de sondes dans ces dépendances.
 
-CMake réutilise la cible `CyInsightLib::CyInsightLib` existante ou un paquet CyInsightLib 0.1.0
-installé. Sinon, il récupère la révision d'intégration
-`fc67532b4e4d4a848820e537b594ccb003ef3895` depuis
+CMake réutilise la cible `CyInsightLib::CyInsightLib` existante ou un paquet CyInsightLib 0.1.1
+installé. Sinon, il récupère la révision de la version `v0.1.1`
+`bc844721f2c1be0d037cc506be4f7d0d921329a4` depuis
 [le dépôt GitHub privé](https://github.com/MrMybal/CyInsightLib).
 Utiliser le gestionnaire d'identifiants Git habituel ; ne pas placer d'identifiants dans CMake
 ou les URL. Le runtime récupéré est partagé. Ses options restent locales pour que CyNodyr

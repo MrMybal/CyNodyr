@@ -10,7 +10,7 @@ syntax highlighting; esbuild produces the reader bundle. They are separate from 
 Node.js is a generation tool, not a reader requirement. No optional media engine is included.
 
 
-## CyTransport 0.1.1 — MIT
+## CyTransport 0.1.2 — MIT
 
 MIT License
 
@@ -35,7 +35,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## CySkalyr 0.10.0 — MIT
+## CySkalyr 0.11.1 — MIT
 
 MIT License
 
@@ -60,7 +60,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## CySokl 0.2.0 — MIT
+## CySokl 0.3.1 — MIT
 
 MIT License
 
@@ -386,7 +386,7 @@ Apache License
 
    END OF TERMS AND CONDITIONS
 
-## CyInsightLib 0.1.0 — MIT (optional instrumentation)
+## CyInsightLib 0.1.1 — MIT (optional instrumentation)
 
 MIT License
 

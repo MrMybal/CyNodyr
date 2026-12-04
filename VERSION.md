@@ -4,16 +4,9 @@ The version is defined in `CMakeLists.txt` (`project(CyNodyr VERSION ...)`) and 
 `include/cynodyr/core/Version.h`. The wire protocol has its own revision, `kWireProtocolVersion`:
 two endpoints must agree on it to open a session.
 
-## Unreleased
-
-Optional CyInsightLib instrumentation (`CYNODYR_TRACE`, default off) covers CyNodyr networking,
-replication, real-time netcode, meshing and persistence. Development executables can capture
-`.cytrace` files through `CYNODYR_TRACE_FILE`; embedding applications own the common session.
-No public type or wire revision changes. See the [tracing guide](Documentation/Documentation.html#/en/tracing).
-
 ## Distribution and current limits
 
-Version 0.2.2 is distributed as source. Windows x64 / MSVC is the validated target. The
+Version 0.2.3 is distributed as source. Windows x64 / MSVC is the validated target. The
 [bilingual local manual](Documentation/Documentation.html#/en/overview) uses CyDoc 0.2.0;
 its version is independent of the C++ library and wire revision.
 
@@ -23,6 +16,20 @@ SimNode recovery requires application-driven orphan adoption and lease reacquisi
 updates are not fragmented. CyKive and SQL/Redis bridges are not shipped. Linux, macOS, Android
 and TLS are unvalidated for this release. See the [limitations](Documentation/Documentation.html#/en/troubleshooting/limits)
 and [issue tracker](https://github.com/MrMybal/CyNodyr/issues). No numbered bug list is maintained here.
+
+## 0.2.3 — 2026-12-04
+
+Wire protocol revision 2, unchanged; no public type change. Rebuilt and validated against
+CySkalyr 0.11.1 (commit 24ba251), CySokl 0.3.1 (commit b9a4545) and CyTransport 0.1.2 (commit
+4534c80, installed in CyNodyr's prefix); still requires CySkalyr 0.7 or later within 0.x.
+CyKive 0.4.1 is not linked (`CYNODYR_ENABLE_CYKIVE` stays off). Install prefixes rebuilt from scratch.
+
+- **Optional CyInsightLib instrumentation** (`CYNODYR_TRACE`, default off) covers CyNodyr
+  networking, replication, real-time netcode, meshing and persistence. Development executables can
+  capture `.cytrace` files through `CYNODYR_TRACE_FILE`; embedding applications own the common
+  session. See the [tracing guide](Documentation/Documentation.html#/en/tracing).
+- **CyInsightLib 0.1.1**: `find_package` / `find_dependency(CyInsightLib 0.1.1)`, and the fetched
+  revision is the `v0.1.1` release, `bc844721f2c1be0d037cc506be4f7d0d921329a4`.
 
 ## 0.2.2 — 2026-12-01
 

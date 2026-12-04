@@ -8,7 +8,7 @@ sourceRevision: 1
 next: quickstart
 ---
 
-CyNodyr 0.2.2 est la bibliothèque réseau de jeu de Cyngine. Elle rassemble réplication, RPC,
+CyNodyr 0.2.3 est la bibliothèque réseau de jeu de Cyngine. Elle rassemble réplication, RPC,
 netcode temps réel, server meshing et persistance asynchrone. L'application fournit la
 simulation et un backend CyTransport. CyNodyr n'ouvre elle-même aucun socket.
 
@@ -34,7 +34,7 @@ est **+X avant, +Y droite, +Z haut ; une unité vaut un centimètre**. Les secte
 65 536 cm de côté par défaut. Convertir les mètres à la frontière de l'application plutôt
 que mélanger les unités dans les données répliquées.
 
-CyNodyr 0.2.2 utilise la **révision 2** du protocole réseau. Un terminal 0.1 utilise des mètres
+CyNodyr 0.2.3 utilise la **révision 2** du protocole réseau. Un terminal 0.1 utilise des mètres
 et la révision 1 ; le message d'accueil refuse cette incompatibilité. Les noms de flux terminés
 par `/1.0` sont des identifiants de protocole, pas la révision du format réseau.
 

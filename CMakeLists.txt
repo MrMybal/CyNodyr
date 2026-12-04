@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(CyNodyr VERSION 0.2.2 LANGUAGES CXX
+project(CyNodyr VERSION 0.2.3 LANGUAGES CXX
         DESCRIPTION "Game networking engine on CyTransport: client-server, P2P/host migration, server meshing, async database")
 
 set(CMAKE_CXX_STANDARD 20)

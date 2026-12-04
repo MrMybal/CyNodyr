@@ -1,6 +1,6 @@
 # CyNodyr — validation
 
-What is tested, how to run it, and a reference run. CyNodyr 0.2.2 (on CySkalyr 0.10.0), 2026-12-01.
+What is tested, how to run it, and a reference run. CyNodyr 0.2.3 (on CySkalyr 0.11.1 and CySokl 0.3.1), 2026-12-04.
 The measurement table is the 0.2.0 reference run on CySkalyr 0.8.0 (see the 0.2.1 section).
 Positions are in centimetres (+Z up) since 0.2.0; the figures below give metres where it helps.
 
@@ -159,6 +159,23 @@ too. CyTransport cannot leave the requirements: CyNodyr's public headers use
   prefixes only, without the package registries, and `validate.py` fails unless the CyTransport
   it found is the one in CyNodyr's prefix.
 - A consumer outside the repository, given only those three prefixes, found the package and ran.
+
+## Rebuilt on CySkalyr 0.11.1, CySokl 0.3.1 and CyInsightLib 0.1.1 (0.2.3)
+
+No library source change. CyNodyr is built against CySkalyr 0.11.1 (commit 24ba251), CySokl 0.3.1
+(commit b9a4545) and CyTransport 0.1.2 (commit 4534c80, built from source into CyNodyr's prefix).
+The optional trace pins CyInsightLib 0.1.1 (`v0.1.1`, commit bc84472). CyKive 0.4.1 is in its
+prefix but not linked: `CyNodyr::CyKiveCodec` is off and has no source in this release.
+
+- `validate.py --repeat 3 --measure` from an empty build directory: 7 of 7 tests three times, the
+  examples on both transports, install, `tests/package` (`CyNodyr 0.2.3 on CyTransport: entity
+  replicated`), no warning under `/W4 /WX`.
+- `validate.py --trace --build-dir build/trace --prefix build/install-trace` from an empty build
+  directory: 8 of 8 tests (`TraceIntegration` included), the examples, install, and `tests/package`
+  against the traced prefix, which finds CyInsightLib 0.1.1 and CyTransport in that prefix.
+- Nothing deterministic moved: full state 157 048 bytes in 134 packets, delta 62 588 bytes in 53
+  packets, as in 0.2.0; the prediction demo still ends with server and client bit-identical.
+- Prefixes reinstalled from scratch: `build/install` and `build/install-trace` emptied first.
 
 ## Defects found and fixed during validation
 

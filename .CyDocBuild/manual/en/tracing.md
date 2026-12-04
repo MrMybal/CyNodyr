@@ -25,8 +25,8 @@ instrumentation mode of CyTransport, CySkalyr or CySokl. Their time remains incl
 duration of the CyNodyr operation that calls them, without adding probes to those dependencies.
 
 CMake reuses an existing `CyInsightLib::CyInsightLib` target, or an installed CyInsightLib
-0.1.0 package. Otherwise it fetches the integration revision
-`fc67532b4e4d4a848820e537b594ccb003ef3895` from
+0.1.1 package. Otherwise it fetches the `v0.1.1` release revision
+`bc844721f2c1be0d037cc506be4f7d0d921329a4` from
 [the private GitHub repository](https://github.com/MrMybal/CyInsightLib).
 Use the normal Git credential manager; credentials do not belong in CMake files or URLs.
 The fetched runtime is shared. Its build options are scoped so CyNodyr stays a static library.

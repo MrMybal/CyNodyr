@@ -40,7 +40,7 @@ if (result.status === 0) {
     .replace('<html lang="fr">', '<html lang="en">')
     .replace('<title>CyDoc — Documentation</title>', '<title>CyNodyr — Documentation</title>')
     .replace('CyDoc — votre documentation, partout. Lecteur local et multilingue pour vos applications.',
-      'CyNodyr 0.2.2 — C++20 networking manual in English and French.')
+      'CyNodyr 0.2.3 — C++20 networking manual in English and French.')
     .replace(/\s*<link rel="icon"[^>]+>/, '');
   writeFileSync(entry, html);
   copyFileSync(resolve(workspace, '../THIRD_PARTY_NOTICES.md'),

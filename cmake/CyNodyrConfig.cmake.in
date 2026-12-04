@@ -11,7 +11,7 @@ find_dependency(CyTransport CONFIG HINTS "${_cynodyr_prefix}")
 find_dependency(CySkalyr 0.7 CONFIG)
 set(CyNodyr_TRACE_ENABLED @CYNODYR_TRACE@)
 if(CyNodyr_TRACE_ENABLED AND NOT TARGET CyInsightLib::CyInsightLib)
-    find_dependency(CyInsightLib 0.1.0 CONFIG HINTS "${_cynodyr_prefix}")
+    find_dependency(CyInsightLib 0.1.1 CONFIG HINTS "${_cynodyr_prefix}")
 endif()
 
 unset(_cynodyr_prefix)

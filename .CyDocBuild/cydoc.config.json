@@ -1,6 +1,6 @@
 {
   "name": "CyNodyr",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "defaultLocale": "en",
   "locales": [
     { "code": "en", "label": "English" },
